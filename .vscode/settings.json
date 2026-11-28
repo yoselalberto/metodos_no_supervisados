@@ -1,0 +1,10 @@
+{
+  "files.associations": {
+    "*.R": "r",
+    "*.r": "r",
+    "*.Rprofile": "r",
+    "*.Rhistory": "r",
+    "*.rhistory": "r",
+    "*.rt": "r"
+  }
+}
