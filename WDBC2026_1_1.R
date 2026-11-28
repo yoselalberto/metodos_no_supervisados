@@ -74,7 +74,7 @@ library(factoextra)
 library(ggord)
 theme_set(theme_bw(16))
 
-df<-read.csv("C:/Users/Salvador/Desktop/Cursos 2027-I/MetodosEstadísticosMatemáticosCienciaDatos/BreastCancerDiagnosisWisconsin.csv")
+df<-read.csv("folder/BreastCancerDiagnosisWisconsin.csv")
 
 df %>% dim()
 
