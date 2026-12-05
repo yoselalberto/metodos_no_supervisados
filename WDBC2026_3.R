@@ -17,7 +17,7 @@ library(plotly)
 library(ggpubr)
 tidymodels_prefer()
 
-df<-read.csv("C:/Users/Salvador/Desktop/Cursos2026-I/MetodosEstadísticosMatemáticosCienciaDatos/BreastCancerDiagnosisWisconsin.csv")
+df<-read.csv("folder/BreastCancerDiagnosisWisconsin.csv")
 
 df %>% dim()
 
@@ -221,7 +221,7 @@ d1 = rbindlist(lapply(seq(nrow(umap_params1)), function(i) {
 
 p1<-ggplot(d1) +
   geom_scattermore(
-    mapping = aes(x = x, y = y,,colour=group),
+    mapping = aes(x = x, y = y, colour = group),
     pointsize = 2
   ) +
   theme(
@@ -242,7 +242,7 @@ colores = c('#E178C5','#EB5B00')
 names(colores) = c("B","M")
 
 anim_plot1<-d1 %>% 
-  filter(n_neighbors == 10 | n_neighbors == 20 | n_neighbors == 50 | n_neighbors == 100) %>% 
+  filter(n_neighbors == 50 | n_neighbors == 100 | n_neighbors == 150 | n_neighbors == 200) %>% 
   mutate(parametros = factor(paste('n_neighbors:', n_neighbors, 'min_dist:', min_dist))) %>% ggplot() +
   geom_scattermore(
     mapping = aes(x = x, y = y, col = group),

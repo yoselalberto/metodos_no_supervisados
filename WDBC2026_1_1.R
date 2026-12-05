@@ -91,7 +91,7 @@ df %>% summary()
 ###Variable de clasificacion: diagnosis
 
 df <- df %>% 
-  mutate(diagnosis = relevel(as.factor(diagnosis), "B", "M"))
+  mutate(diagnosis = factor(diagnosis, levels = c("B", "M")))
 
 df  %>% count(diagnosis)
 
@@ -103,7 +103,7 @@ df %>%
   group_by(diagnosis) %>%
   summarise (n = n()) %>%
   mutate(prop = n / sum(n)) %>%
-ggplot(aes(df1,x = diagnosis, y = n)) +
+ggplot(aes(x = diagnosis, y = n)) +
     geom_col(fill = c("#CC0033", "#e319dc")) +
     geom_text(aes(label = paste0(n, " | ", signif(n / nrow(df) * 100, digits = 4), '%')), nudge_y = 10) + ggtitle("Porcentajes de resultados de biopsia")+
     theme_minimal()
@@ -116,21 +116,21 @@ df %>%
 
 df |> pivot_longer((!diagnosis), 
  names_to = "Variable", values_to="Score") |>
-   ggplot(aes(x=Score)) + geom_histogram(aes(y = ..density..),bins=20,colour = 3, fill = "darkmagenta") +
+   ggplot(aes(x=Score)) + geom_histogram(aes(y = after_stat(density)), bins = 20, colour = 3, fill = "darkmagenta") +
      facet_wrap("Variable",ncol = 4,scales = "free" ) + theme_minimal()
 
 ###box-plot
 
 df |> pivot_longer((!diagnosis), 
   values_to="Score",names_to = "Variable") |>
-    ggplot(aes(y=Score)) + geom_boxplot(aes(fill="darkred"),colour = 3,show.legend = FALSE) +
+    ggplot(aes(y=Score)) + geom_boxplot(fill = "darkred", colour = 3, show.legend = FALSE) +
       facet_wrap("Variable",ncol = 4,scales = "free" ) + theme_minimal()
 
 ###Densidad
 
 df |> pivot_longer((!diagnosis), 
    names_to = "Variable",values_to="Score") |>
-     ggplot(aes(x=Score)) + geom_density(aes(fill="darkred"),colour = 3,show.legend = FALSE) +
+     ggplot(aes(x=Score)) + geom_density(fill = "darkred", colour = 3, show.legend = FALSE) +
        facet_wrap("Variable",ncol = 4,scales = "free" ) + theme_minimal()
 
 ###Comparacion por la variable de clasificacion o respuesta
@@ -144,14 +144,14 @@ df_long %>%
   ggplot(mapping = aes(x = diagnosis, y = values, fill = predictores)) +
   geom_boxplot() + 
   facet_wrap(~ predictores, scales = "free", ncol = 4) +
-  scale_color_viridis_d(option = "plasma", end = .7) +
+  scale_fill_viridis_d(option = "plasma", end = .7) +
   theme(legend.position = "none") +
   labs(title = "Comparación vía box-plot")
 
 df_long |> ggplot(mapping = aes(values, fill = diagnosis)) +
-  geom_histogram(color = "white") +
+  geom_histogram(color = "white", bins = 20) +
   facet_wrap(~predictores, scales = "free", ncol= 4) +
-  scale_color_viridis_d(option = "plasma", end = .7) +
+  scale_fill_viridis_d(option = "plasma", end = .7) +
   labs(title = "Variables Distribution") +
   theme_light()+
   labs(title = "Comparación vía histograma")
@@ -159,7 +159,7 @@ df_long |> ggplot(mapping = aes(values, fill = diagnosis)) +
 df_long |> ggplot(mapping = aes(values, fill = diagnosis)) +
   geom_density(color = "white") +
   facet_wrap(~predictores, scales = "free", ncol= 4) +
-  scale_color_viridis_d(option = "plasma", end = .7) +
+  scale_fill_viridis_d(option = "plasma", end = .7) +
   labs(title = "Variables Distribution") +
   theme_light()+
   labs(title = "Comparación a través de densidad")
@@ -239,7 +239,7 @@ pca_variances <- tidy(wdbc_pca, id = "pca", type = "variance")
 pca_variances
 
 pca_var_percent<- tidy(wdbc_pca, id = "pca", type = "variance")%>%
-                filter(str_detect(terms, "percent variance"))
+                filter(terms == "percent variance")
 pca_var_percent
 
 pca_var_cum_percent<-tidy(wdbc_pca, id = "pca", type = "variance")%>%
@@ -251,9 +251,8 @@ wdbc_pca %>%
   dplyr::filter(terms == "percent variance") %>% 
   ggplot(aes(x = component, y = value)) + 
   geom_col(fill = "#B53389") + 
-  xlim(c(0, 10)) + 
   geom_point(size=3) +
-  geom_line(color="darkblue", size=1.1)+
+  geom_line(color="darkblue", linewidth = 1.1)+
   labs(x="PC", y="% de varianza", title="Scree plot")
 
 wdbc_pca %>% 
@@ -261,13 +260,12 @@ wdbc_pca %>%
   dplyr::filter(terms == "cumulative percent variance") %>% 
   ggplot(aes(x = component, y = value)) + 
   geom_col(fill = "#F25E52") + 
-  xlim(c(0, 10)) + 
   geom_point(size=3) +
-  geom_line(color="darkblue", size=1.1)+
+  geom_line(color="darkblue", linewidth = 1.1)+
   labs(x="PC", y="% acumulado de varianza", title="Scree plot")
 
 variance_exp <- tidy(wdbc_pca,id = "pca", type = "variance")%>%
-                filter(str_detect(terms, "percent variance"))
+                filter(terms == "percent variance")
 variance_exp
 
 ###Grafica de los primeros dos componentes
@@ -296,7 +294,7 @@ datos_pca %>%
 juice(wdbc_pca) %>%
   ggplot(aes(PC1, PC2, label = diagnosis)) +
   geom_point(aes(color = diagnosis), alpha = 0.7, size = 1) +
-  geom_text(check_overlap = TRUE, hjust = "inward", family = "IBMPlexSans") +
+  geom_text(check_overlap = TRUE, hjust = "inward") +
   labs(color = NULL)
 
 ###Con identificación por id
@@ -415,11 +413,11 @@ ggpairs(df, mapping = aes(color = diagnosis))
 
 ggpairs(datos_pca, mapping = aes(color = diagnosis))
 
-ggplot(datos_pca, aes(x = diagnosis, y = PC1)) + geom_boxplot(aes(fill="darkblue"),colour = 3,show.legend = FALSE)
+ggplot(datos_pca, aes(x = diagnosis, y = PC1)) + geom_boxplot(fill = "darkblue", colour = 3, show.legend = FALSE)
 
-ggplot(datos_pca, aes(x = diagnosis, y = PC2)) + geom_boxplot(aes(fill="darkblue"),colour = 3,show.legend = FALSE)
+ggplot(datos_pca, aes(x = diagnosis, y = PC2)) + geom_boxplot(fill = "darkblue", colour = 3, show.legend = FALSE)
 
-ggplot(datos_pca, aes(x = diagnosis, y = PC3)) + geom_boxplot(aes(fill="darkblue"),colour = 3,show.legend = FALSE)
+ggplot(datos_pca, aes(x = diagnosis, y = PC3)) + geom_boxplot(fill = "darkblue", colour = 3, show.legend = FALSE)
 
  
 ###
@@ -455,16 +453,15 @@ fviz_pca_biplot(res.pca, repel = TRUE,
 
 ##################################################################################
 
-install.packages("devtools")
-library(devtools)
-install_github("fawda123/ggord")
-
-install.packages("remotes")
-remotes::install_github("rstudio/learnr")
-
-remotes::install_github("rstudio/gradethis")
-
-devtools::install_github("tidymodels/learntidymodels")
+### Paquetes ya instalados con renv::restore().
+### No volver a instalar aquí: install_github cambia las versiones fijadas en renv.lock.
+# install.packages("devtools")
+# library(devtools)
+# install_github("fawda123/ggord")
+# install.packages("remotes")
+# remotes::install_github("rstudio/learnr")
+# remotes::install_github("rstudio/gradethis")
+# devtools::install_github("tidymodels/learntidymodels")
 
 
 
