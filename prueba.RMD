@@ -1,0 +1,135 @@
+---
+title: "Proyecto 1"
+author: "Equipo 15"
+date: "2026-12-12"
+output: pdf_document
+---
+### Instalaciòn de independencias
+
+```{r}
+library(palmerpenguins)
+library(tidyverse)
+library(tidymodels)
+library(FactoMineR)
+library(factoextra)
+library(gridExtra)
+library(grid)
+library(plotly)
+library(PCAmixdata)
+library(ade4)
+library(dplyr)
+library(corrr)
+library(janitor)
+
+```
+
+### Analisis Exploratorio
+
+```{r}
+df<-read.csv("folder/Sleep_health_and_lifestyle - Sleep_health_and_lifestyle.csv")
+```
+
+Se observa la dimensiòn de nuestro Data Frame
+```{r}
+df %>% dim() 
+```
+
+'Observamos que la mayoría de las variables son numéricas en nuestro dataset
+
+```{r}
+df %>% head() 
+```
+
+```{r}
+df %>% count(BMI.Category)
+
+df %>% count(Sleep.Disorder)
+```
+
+Analizamos si existen valores faltantes y en este caso en el dataset no se encontraron valores faltantes.
+
+```{r}
+colSums(is.na(df))
+```
+
+```{r}
+df %>% summary()
+
+```
+
+Dentro del summary podemos observar que la edad minima es 27.....
+
+Con la informaciòn obtenida empezamos a realizar la limpieza inicial al Data Frame, en este caso optamos por separar la "Blood Pressure" en "Sistolica" y "Diastolica" debido a que una vez analizado dicha variable la forma en que se presentaba no era la correcta para poder realizar un correcto anàlisis.
+
+Para la variable "BMI.Category" observamos que dentro de la muestra se encontra clasificado por "Normal Weight" y "Normal" a lo cual los dos resultados representan el mismo valor. De este modo todos los "Normal Weight" se convertieron en "Normal"
+
+Por ultimo las variables de Gender y Ocupation son variables categoricas pero en la base se muestran como chrt.
+
+```{r}
+df <- df %>% 
+  separate(`Blood.Pressure`, into = c("Sistolica", "Diastolica"), sep = "/", convert = TRUE) %>% 
+  mutate( 
+    `BMI.Category`   = recode(`BMI.Category`, "Normal Weight" = "Normal"), 
+    `BMI.Category`   = factor(`BMI.Category`, levels = c("Normal", "Overweight", "Obese")), 
+    `Sleep.Disorder` = factor(`Sleep.Disorder`, levels = c("None", "Insomnia", "Sleep Apnea")), 
+    Gender         = factor(Gender), 
+    Occupation     = factor(Occupation)
+  )
+```
+
+```{r}
+df %>% count(`BMI.Category`) 
+df %>% glimpse() 
+```
+
+BMI Category ya cuenta con 3 categorías: Normal, Overweight, Obese
+
+Dentro del analisis observamos que hombres y mujeres están equilibrados en el Data Frame
+
+Gràfico 1
+
+```{r}
+df %>%
+  group_by(Gender) %>%
+  summarise (n = n()) %>%
+  mutate(prop = n / sum(n)) %>%
+  ggplot(aes(x = Gender, y = n)) +
+  geom_col(fill = c("#000080", "#e319dc" )) +
+  geom_text(aes(label = paste0(n, " | ", signif(n / nrow(df) * 100, digits = 4), '%')), nudge_y = 10) + ggtitle("Porcentajes de resultados de biopsia")+
+  theme_minimal()
+
+```
+
+# Grafico por ocupaciòn
+
+```{r}
+
+df %>%
+  group_by(Occupation) %>%
+  summarise (n = n()) %>%
+  mutate(prop = n / sum(n)) %>%
+  ggplot(aes(x = Occupation, y = n)) +
+  geom_col() +
+  geom_text(aes(label = paste0(n, " | ", signif(n / nrow(df) * 100, digits = 4), '%')), nudge_y = 10) + ggtitle("Porcentajes de resultados de ocupacion")+
+  theme_minimal()
+
+```
+
+Realizamos la Matriz correlacion para tener un primer view de las variables
+
+```{r}
+Matriz_correlacion <- df %>%
+  select(where(is.numeric)) %>%
+  correlate(method = "spearman")
+```
+
+```{r}
+Matriz_correlacion
+```
+
+
+## Graficos
+```{r}
+
+```
+
