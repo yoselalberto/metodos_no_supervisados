@@ -6,6 +6,9 @@ Rplots.pdf
 # ide
 .vscode/tasks.json
 .vscode/settings.json
+# PCA test
+unsupervised_external.R
+unsupervised_internal.R
 
 # Installed packages stay on each machine. Share renv.lock instead.
 renv/library/
