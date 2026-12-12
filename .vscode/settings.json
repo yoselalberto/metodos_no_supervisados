@@ -5,6 +5,12 @@
     "*.Rprofile": "r",
     "*.Rhistory": "r",
     "*.rhistory": "r",
-    "*.rt": "r"
-  }
+    "*.rt": "r",
+    "*.Rmd": "rmd",
+    "*.rmd": "rmd"
+  },
+  "r.executablePath": "/usr/bin/R",
+  "r.rmarkdown.knit.defaults.knitWorkingDirectory": "workspace root",
+  "r.rmarkdown.knit.command": "knit_and_open",
+  "r.rmarkdown.knit.openOutputFile": false
 }

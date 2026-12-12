@@ -3,6 +3,9 @@
 .Ruserdata
 .Rproj.user/
 Rplots.pdf
+# ide
+.vscode/tasks.json
+.vscode/settings.json
 
 # Installed packages stay on each machine. Share renv.lock instead.
 renv/library/
@@ -16,3 +19,9 @@ renv/staging/
 # Local editor state
 .cursor/
 .claude/
+
+# Output files
+output_sleep_unsupervised/
+prueba.html
+prueba.pdf
+prueba_files/
