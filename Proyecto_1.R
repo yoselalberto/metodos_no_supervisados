@@ -30,21 +30,22 @@ df <- df %>%
   clean_names()
 
 ## exploración
-# es una tabla pequeña
+# 374 filas y 13 columnas; de esas filas solo 132 son distintas
+# 9 de 13 variables son numéricas
 df %>% dim()
-# la mayoría de las variables son numéricas
 df %>% head()
 ###Valores faltantes
-# afortunadamente no hay valores faltantes
+# las 13 columnas suman 0 faltantes
 colSums(is.na(df))
-# la edad minima es 27
+# edad 27 a 59 (media 42); sueño 5.8 a 8.5 h; calidad 4 a 9
+# presión 115-142 / 75-95; ritmo 65-86; pasos 3000 a 10000
 df %>% summary()
-# Bmi tiene 3 categorías: Normal, Overweight, Obese
+# Normal 216, Overweight 148, Obese 10
 df %>% count(bmi_category)
 df %>% glimpse()
 
 names(df)
-# hombres y mujeres están equilibrados
+# Female 185 (49.5%) y Male 189 (50.5%): quedan equilibrados
 df %>%
   group_by(gender) %>%
   summarise (n = n()) %>%
@@ -54,7 +55,8 @@ df %>%
   geom_text(aes(label = paste0(n, " | ", signif(n / nrow(df) * 100, digits = 4), '%')), nudge_y = 10) + ggtitle("Porcentajes de resultados de biopsia")+
   theme_minimal()
 
-# 11 ocupaciones diferentes, nurse es la más frecuente
+# 11 ocupaciones. Nurse 73, Doctor 71 y Engineer 63 concentran la muestra
+# Scientist y Software Engineer tienen 4; Sales Representative 2; Manager 1
 df %>%
   group_by(occupation) %>%
   summarise (n = n()) %>%
@@ -94,32 +96,31 @@ df %>%
 
 cor_wdbc <- cor(df %>% select(where(is.numeric)), method = "spearman")
 cor_wdbc
-# encontramos
-# correlación positiva alta entre la calidad del sueño y su duración
-# relación negativa entre el estres y la duracción del sueño
-# relación negativa entre el estres y la calidad del sueño
-# correlaación positiva entre heartrate y estres level
-# correlación positiva muy alta entre sistolica y diastolica
+# Spearman:
+# calidad y duración del sueño 0.89
+# estrés y duración -0.81; estrés y calidad -0.91
+# ritmo cardíaco y estrés 0.82; ritmo y calidad -0.74
+# sistólica y diastólica 0.98
+# pasos y actividad física 0.79
+# pasos y duración del sueño 0.01: ahí no hay relación
 
 
 ## transformación
 # clean_names() ya se aplicó en la limpieza; aqui solo se estandarizan las numericas
 df_names_normalizadas <- df %>%
   mutate(across(.cols = where(is.numeric), .fns = scale))
-# comprobación
-# efectivamente las variables estan estandarizadas
+# comprobación: cada numérica queda con media 0 y desviación 1
 summary(df_names_normalizadas)
 
-# aplicamos FAMD, factor analysis for mixed data
-# sin cambio: sleep_disorder, gender y occupation ya están en snake_case
+# FAMD sin sleep_disorder (None 219, Insomnia 77, Sleep Apnea 78)
 res.famd <- FAMD(df_names_normalizadas %>% select(-sleep_disorder), graph = FALSE)
 #
 print(res.famd)
 
 eig.val <- get_eigenvalue(res.famd)
 eig.val
-# usando el método del codo, encontramos una caida abrupta con 2 componentes principales
-# sin embaargo, con esos 2 componentes explicamos solo el 39% de la varianza
+# Dim.1 19.87% y Dim.2 19.01%: el codo queda en 2 componentes y juntos explican 38.88%
+# Dim.3 todavía aporta 10.32% (acumulado 49.20%) y es el eje de pasos y actividad física
 fviz_screeplot(res.famd)
 
 ### Resultados sobre las variables
@@ -131,9 +132,10 @@ var$coord
 
 var$contrib
 
-# Plot of variables
-#occupación aporta aporta mucho a la varianza del componente principal 1 y 2
-# edad aporta mucho a la varianza del componente principal 1
+# Dim.1: occupation 16.3%, bmi_category 15.1%, diastolica 14.6%, sistolica 13.9%
+# Dim.2: age 18.0%, occupation 16.8%, quality_of_sleep 11.8%, stress_level 11.1%, gender 10.2%
+# la edad pesa en la dimensión 2; en la 1 solo aporta 1.1%
+# Dim.3: daily_steps 30.1%, occupation 27.1%, physical_activity_level 26.9%
 fviz_famd_var(res.famd, repel = TRUE)
 
 # Contribution to the first dimension
@@ -146,10 +148,10 @@ fviz_contrib(res.famd, "var", axes = 2)
 
 quanti.var <- get_famd_var(res.famd, "quanti.var")
 quanti.var
-# encontramos 3 pares de variables muy correlacionadas:
-# sleep duration y sleep quality
-# siastolica y diastolica
-# heart rate y stress level
+# tres pares en el plano (Dim.1, Dim.2):
+# sleep_duration (-0.65, 0.56) y quality_of_sleep (-0.64, 0.70)
+# sistolica (0.78, 0.48) y diastolica (0.80, 0.52), casi el mismo punto
+# heart_rate (0.66, -0.45) y stress_level (0.60, -0.68), mismo cuadrante y más separados
 fviz_famd_var(res.famd, "quanti.var", repel = TRUE, col.var = "darkred")
 
 fviz_famd_var(res.famd, "quanti.var", col.var = "contrib",
@@ -160,7 +162,10 @@ fviz_famd_var(res.famd, "quanti.var", col.var = "contrib",
 
 quali.var <- get_famd_var(res.famd, "quali.var")
 quali.var
-# sales represntative aporta muchoa dim 1 y 2
+# Sales Representative cae en el extremo (4.96, -5.48), pero solo hay 2 personas
+# Nurse (2.48, 2.33, n = 73) y Engineer (-2.25, 1.09, n = 63) se separan con más muestra
+# Female y Male casi coinciden en Dim.1 (0.17 y -0.17) y se abren en Dim.2 (1.35 y -1.32)
+# Normal (-1.45, -0.52) queda frente a Overweight (1.92, 0.93) y Obese (2.80, -2.42)
 fviz_famd_var(res.famd, "quali.var", col.var = "contrib",
               gradient.cols = c("#00AFBB", "#E7B800", "#FC4E07"))
 
@@ -169,6 +174,7 @@ fviz_famd_var(res.famd, "quali.var", col.var = "contrib",
 ind <- get_famd_ind(res.famd)
 ind
 
+# cos2 medio de Dim.1 + Dim.2: 0.42. El plano representa a los individuos solo a medias
 fviz_famd_ind(res.famd, col.ind = "cos2",
               gradient.cols = c("#00AFBB", "#E7B800", "#FC4E07"),
               repel = TRUE)
@@ -186,14 +192,15 @@ colores <- c(
   "#CC79A7", # rosa palido azulado
   "#56B4E9" # celeste
 )
-# los grupos
+# el género aporta 10.2% a Dim.2 y 0.2% a Dim.1: la separación es sobre todo vertical
 fviz_mfa_ind(res.famd,
              habillage = "gender", # color by groups
              palette = colores,
              addEllipses = TRUE, ellipse.type = "confidence",
              repel = TRUE # Avoid text overlapping
 )
-# en genral, las ocupaciones aportan consistentemente a su dimensiones
+# occupation aporta en todas las dimensiones: 16%, 17%, 27%, 34% y 63%
+# Manager (n = 1) y Sales Representative (n = 2) estiran las elipses
 fviz_mfa_ind(res.famd,
              habillage = "occupation", # color by groups
              palette = colores,
