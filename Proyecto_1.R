@@ -1,14 +1,7 @@
 # dependencies
 library(tidyverse)
-library(tidymodels)
 library(FactoMineR)
 library(factoextra)
-library(gridExtra)
-library(grid)
-library(plotly)
-library(PCAmixdata)
-library(ade4)
-library(dplyr)
 library(corrr)
 library(janitor)
 ## data
