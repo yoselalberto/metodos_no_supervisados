@@ -40,13 +40,13 @@ df %>% glimpse()
 ### Limpieza
 ## transformación
 # separar la presión; Normal Weight y Normal son la misma categoría
-# gender, occupation y sleep_disorder pasan a factor
+# sleep_disorder pierde espacios al inicio y al final; luego pasa a factor, igual que gender y occupation
 df_transformacion <- df %>%
   separate(blood_pressure, into = c("sistolica", "diastolica"), sep = "/", convert = TRUE) %>%
   mutate(
     bmi_category   = recode(bmi_category, "Normal Weight" = "Normal"),
     bmi_category   = factor(bmi_category, levels = c("Normal", "Overweight", "Obese")),
-    sleep_disorder = factor(sleep_disorder, levels = c("None", "Insomnia", "Sleep Apnea")),
+    sleep_disorder = factor(str_trim(as.character(sleep_disorder)), levels = c("None", "Insomnia", "Sleep Apnea")),
     gender         = factor(gender),
     occupation     = factor(occupation)
   )
@@ -56,6 +56,13 @@ df_names_normalizadas <- df_transformacion %>%
   mutate(across(.cols = where(is.numeric), .fns = ~ as.numeric(scale(.x))))
 # comprobación: cada numérica queda con media 0 y desviación 1
 summary(df_names_normalizadas)
+df_names_normalizadas <- df_names_normalizadas %>% # categorías sin espacios al inicio ni al final
+  mutate(
+    sleep_disorder = factor(
+      str_trim(as.character(sleep_disorder)),
+      levels = c("None", "Insomnia", "Sleep Apnea")
+    )
+  )
 
 ### Visualizaciones
 # Female 185 (49.5%) y Male 189 (50.5%): quedan equilibrados
