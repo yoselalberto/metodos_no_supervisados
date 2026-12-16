@@ -2,6 +2,7 @@
 title: "Proyecto 1"
 author: "Equipo 15"
 date: "2026-12-14"
+geometry: margin=0.9in
 output: pdf_document
 ---
 
