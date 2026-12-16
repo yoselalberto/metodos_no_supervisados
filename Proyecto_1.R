@@ -5,31 +5,35 @@ library(factoextra)
 library(corrr)
 library(janitor)
 
+# para usar todo el ancho de la pantalla
+options(width = 10000, pillar.width = Inf)
+
 ## data
 data_path <- "folder/Sleep_health_and_lifestyle - Sleep_health_and_lifestyle.csv"
-df <- read_csv(data_path)
-
-## limpieza
-# separar la presión; Normal Weight y Normal son la misma categoría
-# Gender, Occupation y Sleep Disorder pasan a factor
-# cambio minimo: clean_names() queda aqui. El resto del script usa snake_case:
+# clean_names() al cargar. El resto del script usa snake_case:
 #   Gender -> gender, Occupation -> occupation, Age -> age
 #   Sleep Duration -> sleep_duration, Quality of Sleep -> quality_of_sleep
 #   Physical Activity Level -> physical_activity_level, Stress Level -> stress_level
-#   BMI Category -> bmi_category, Heart Rate -> heart_rate, Daily Steps -> daily_steps
-#   Sleep Disorder -> sleep_disorder, Sistolica -> sistolica, Diastolica -> diastolica
-df <- df %>%
-  separate(`Blood Pressure`, into = c("Sistolica", "Diastolica"), sep = "/", convert = TRUE) %>%
-  mutate(
-    `BMI Category`   = recode(`BMI Category`, "Normal Weight" = "Normal"),
-    `BMI Category`   = factor(`BMI Category`, levels = c("Normal", "Overweight", "Obese")),
-    `Sleep Disorder` = factor(`Sleep Disorder`, levels = c("None", "Insomnia", "Sleep Apnea")),
-    Gender         = factor(Gender),
-    Occupation     = factor(Occupation)
-  ) %>%
-  clean_names()
+#   BMI Category -> bmi_category, Blood Pressure -> blood_pressure
+#   Heart Rate -> heart_rate, Daily Steps -> daily_steps, Sleep Disorder -> sleep_disorder
+#   la presión separada queda en sistolica y diastolica
+df <- read_csv(data_path) %>% clean_names()
 
-## exploración
+## limpieza
+# separar la presión; Normal Weight y Normal son la misma categoría
+# gender, occupation y sleep_disorder pasan a factor
+df <- df %>%
+  separate(blood_pressure, into = c("sistolica", "diastolica"), sep = "/", convert = TRUE) %>%
+  mutate(
+    bmi_category   = recode(bmi_category, "Normal Weight" = "Normal"),
+    bmi_category   = factor(bmi_category, levels = c("Normal", "Overweight", "Obese")),
+    sleep_disorder = factor(sleep_disorder, levels = c("None", "Insomnia", "Sleep Apnea")),
+    gender         = factor(gender),
+    occupation     = factor(occupation)
+  )
+
+### exploración
+## statistics
 # 374 filas y 13 columnas; de esas filas solo 132 son distintas
 # 9 de 13 variables son numéricas
 df %>% dim()
@@ -40,61 +44,68 @@ colSums(is.na(df))
 # edad 27 a 59 (media 42); sueño 5.8 a 8.5 h; calidad 4 a 9
 # presión 115-142 / 75-95; ritmo 65-86; pasos 3000 a 10000
 df %>% summary()
-# Normal 216, Overweight 148, Obese 10
+# Bmi tiene 3 categorías: Normal, Overweight, Obese
 df %>% count(bmi_category)
 df %>% glimpse()
+## transformación
+# clean_names() ya se aplicó al cargar; aqui solo se estandarizan las numericas
+# as.numeric(): scale() devuelve una matriz de una columna y rompe cor() y ggplot
+df_names_normalizadas <- df %>%
+  mutate(across(.cols = where(is.numeric), .fns = ~ as.numeric(scale(.x))))
+# comprobación: cada numérica queda con media 0 y desviación 1
+summary(df_names_normalizadas)
 
-names(df)
+## charts
 # Female 185 (49.5%) y Male 189 (50.5%): quedan equilibrados
-df %>%
+df_names_normalizadas %>%
   group_by(gender) %>%
   summarise (n = n()) %>%
   mutate(prop = n / sum(n)) %>%
   ggplot(aes(x = gender, y = n)) +
   geom_col(fill = c("#CC0033", "#e319dc" )) +
-  geom_text(aes(label = paste0(n, " | ", signif(n / nrow(df) * 100, digits = 4), '%')), nudge_y = 10) + ggtitle("Porcentajes de resultados de biopsia")+
+  geom_text(aes(label = paste0(n, " | ", signif(n / nrow(df_names_normalizadas) * 100, digits = 4), '%')), nudge_y = 10) + ggtitle("Porcentajes por género")+
   theme_minimal()
 
 # 11 ocupaciones. Nurse 73, Doctor 71 y Engineer 63 concentran la muestra
 # Scientist y Software Engineer tienen 4; Sales Representative 2; Manager 1
-df %>%
+df_names_normalizadas %>%
   group_by(occupation) %>%
   summarise (n = n()) %>%
   mutate(prop = n / sum(n)) %>%
   ggplot(aes(x = occupation, y = n)) +
   geom_col() +
-  geom_text(aes(label = paste0(n, " | ", signif(n / nrow(df) * 100, digits = 4), '%')), nudge_y = 10) + ggtitle("Porcentajes de resultados de ocupacion")+
+  geom_text(aes(label = paste0(n, " | ", signif(n / nrow(df_names_normalizadas) * 100, digits = 4), '%')), nudge_y = 10) + ggtitle("Porcentajes de resultados de ocupacion")+
   theme_minimal()
 
 
-Matriz_correlacion <- df %>%
+Matriz_correlacion <- df_names_normalizadas %>%
   select(where(is.numeric)) %>%
   correlate(method = "spearman")
 # imprimimos
 Matriz_correlacion
 
-df %>%
+df_names_normalizadas %>%
   ggplot(aes(x = age, y = sleep_duration)) +
   geom_point(aes(color = occupation)) +
   geom_smooth(method = "lm")
 # correlación positiva entre pasos y actividad física
-df %>%
+df_names_normalizadas %>%
   ggplot(aes(x = daily_steps, y = physical_activity_level)) +
   geom_point(aes(color = occupation)) +
   geom_smooth(method = "lm")
 # correlación negativa entre duración del sueño y frecuencia cardíaca, menos es mejor
-df %>%
+df_names_normalizadas %>%
   ggplot(aes(x = sleep_duration, y = heart_rate)) +
   geom_point(aes(colour = sleep_disorder)) +
   geom_smooth(method = "lm")
 # correlación positiva entre frecuencia cardíaca y nivel de estrés
-df %>%
+df_names_normalizadas %>%
   ggplot(aes(x = heart_rate, y = stress_level)) +
   geom_point(aes(colour = bmi_category)) +
   geom_smooth(method = "lm")
 
 
-cor_wdbc <- cor(df %>% select(where(is.numeric)), method = "spearman")
+cor_wdbc <- cor(df_names_normalizadas %>% select(where(is.numeric)), method = "spearman")
 cor_wdbc
 # Spearman:
 # calidad y duración del sueño 0.89
@@ -105,14 +116,8 @@ cor_wdbc
 # pasos y duración del sueño 0.01: ahí no hay relación
 
 
-## transformación
-# clean_names() ya se aplicó en la limpieza; aqui solo se estandarizan las numericas
-df_names_normalizadas <- df %>%
-  mutate(across(.cols = where(is.numeric), .fns = scale))
-# comprobación: cada numérica queda con media 0 y desviación 1
-summary(df_names_normalizadas)
-
 # FAMD sin sleep_disorder (None 219, Insomnia 77, Sleep Apnea 78)
+# las numéricas ya están estandarizadas en df_names_normalizadas
 res.famd <- FAMD(df_names_normalizadas %>% select(-sleep_disorder), graph = FALSE)
 #
 print(res.famd)
