@@ -1,4 +1,5 @@
-# dependencies
+### Settings
+## dependencies
 library(tidyverse)
 library(FactoMineR)
 library(factoextra)
@@ -8,8 +9,10 @@ library(janitor)
 # para usar todo el ancho de la pantalla
 options(width = 10000, pillar.width = Inf)
 
-## data
+### data
+## path
 data_path <- "folder/Sleep_health_and_lifestyle - Sleep_health_and_lifestyle.csv"
+## cargado
 # clean_names() al cargar. El resto del script usa snake_case:
 #   Gender -> gender, Occupation -> occupation, Age -> age
 #   Sleep Duration -> sleep_duration, Quality of Sleep -> quality_of_sleep
@@ -19,21 +22,8 @@ data_path <- "folder/Sleep_health_and_lifestyle - Sleep_health_and_lifestyle.csv
 #   la presión separada queda en sistolica y diastolica
 df <- read_csv(data_path) %>% clean_names()
 
-## limpieza
-# separar la presión; Normal Weight y Normal son la misma categoría
-# gender, occupation y sleep_disorder pasan a factor
-df <- df %>%
-  separate(blood_pressure, into = c("sistolica", "diastolica"), sep = "/", convert = TRUE) %>%
-  mutate(
-    bmi_category   = recode(bmi_category, "Normal Weight" = "Normal"),
-    bmi_category   = factor(bmi_category, levels = c("Normal", "Overweight", "Obese")),
-    sleep_disorder = factor(sleep_disorder, levels = c("None", "Insomnia", "Sleep Apnea")),
-    gender         = factor(gender),
-    occupation     = factor(occupation)
-  )
-
-### exploración
-## statistics
+### Vistazo inicial
+## estadísticas
 # 374 filas y 13 columnas; de esas filas solo 132 son distintas
 # 9 de 13 variables son numéricas
 df %>% dim()
@@ -47,15 +37,27 @@ df %>% summary()
 # Bmi tiene 3 categorías: Normal, Overweight, Obese
 df %>% count(bmi_category)
 df %>% glimpse()
+### Limpieza
 ## transformación
+# separar la presión; Normal Weight y Normal son la misma categoría
+# gender, occupation y sleep_disorder pasan a factor
+df_transformacion <- df %>%
+  separate(blood_pressure, into = c("sistolica", "diastolica"), sep = "/", convert = TRUE) %>%
+  mutate(
+    bmi_category   = recode(bmi_category, "Normal Weight" = "Normal"),
+    bmi_category   = factor(bmi_category, levels = c("Normal", "Overweight", "Obese")),
+    sleep_disorder = factor(sleep_disorder, levels = c("None", "Insomnia", "Sleep Apnea")),
+    gender         = factor(gender),
+    occupation     = factor(occupation)
+  )
 # clean_names() ya se aplicó al cargar; aqui solo se estandarizan las numericas
 # as.numeric(): scale() devuelve una matriz de una columna y rompe cor() y ggplot
-df_names_normalizadas <- df %>%
+df_names_normalizadas <- df_transformacion %>%
   mutate(across(.cols = where(is.numeric), .fns = ~ as.numeric(scale(.x))))
 # comprobación: cada numérica queda con media 0 y desviación 1
 summary(df_names_normalizadas)
 
-## charts
+### Visualizaciones
 # Female 185 (49.5%) y Male 189 (50.5%): quedan equilibrados
 df_names_normalizadas %>%
   group_by(gender) %>%
