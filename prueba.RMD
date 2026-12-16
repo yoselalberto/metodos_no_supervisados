@@ -20,7 +20,7 @@ knitr::opts_chunk$set(
 options(cli.unicode = FALSE, width = 80, scipen = 999)
 ```
 
-El informe sigue el orden del script: limpieza, exploración, estandarización y FAMD. Cada chunk imprime su código y, debajo, el resultado.
+El informe sigue el orden del script: vistazo inicial, transformación, visualizaciones y FAMD. Cada chunk imprime su código y, debajo, el resultado.
 
 ## Dependencias
 
@@ -34,33 +34,16 @@ library(janitor)
 
 ## Datos
 
+`clean_names()` se aplica al cargar. El resto del informe usa snake_case: `gender`, `age`, `occupation`, `sleep_duration`, `quality_of_sleep`, `physical_activity_level`, `stress_level`, `bmi_category`, `blood_pressure`, `heart_rate`, `daily_steps` y `sleep_disorder`.
+
 ```{r}
 data_path <- "folder/Sleep_health_and_lifestyle - Sleep_health_and_lifestyle.csv"
-df <- read_csv(data_path, show_col_types = FALSE)
+df <- read_csv(data_path, show_col_types = FALSE) %>% clean_names()
 ```
 
-## Limpieza
+## Vistazo inicial
 
-La presión venía como texto `sistolica/diastolica`, así que se separa en dos numéricas. `Normal Weight` y `Normal` son la misma categoría. Género, ocupación y trastorno del sueño pasan a factor, y `clean_names()` deja el resto del informe en snake_case.
-
-```{r}
-df <- df %>%
-  separate(`Blood Pressure`, into = c("Sistolica", "Diastolica"), sep = "/", convert = TRUE) %>%
-  mutate(
-    `BMI Category` = recode(`BMI Category`, "Normal Weight" = "Normal"),
-    `BMI Category` = factor(`BMI Category`, levels = c("Normal", "Overweight", "Obese")),
-    `Sleep Disorder` = factor(`Sleep Disorder`, levels = c("None", "Insomnia", "Sleep Apnea")),
-    Gender = factor(Gender),
-    Occupation = factor(Occupation)
-  ) %>%
-  clean_names()
-
-names(df)
-```
-
-## Exploración
-
-Quedan 374 filas y 13 columnas. Solo 132 filas son distintas: hay perfiles repetidos. Nueve variables son numéricas y no hay faltantes. La edad va de 27 a 59 años (media 42). El sueño dura entre 5.8 y 8.5 horas, la calidad va de 4 a 9, la presión de 115-142 / 75-95, el ritmo de 65 a 86 y los pasos de 3000 a 10000.
+Este vistazo usa `df` antes de separar la presión y de unir el BMI. Son 374 filas y 12 columnas, 7 de ellas numéricas, sin faltantes. Solo 132 filas son distintas. El BMI todavía trae cuatro etiquetas: Normal 195, Normal Weight 21, Overweight 148 y Obese 10. La edad va de 27 a 59 años (media 42), el sueño de 5.8 a 8.5 horas y la calidad de 4 a 9. El ritmo va de 65 a 86 y los pasos de 3000 a 10000. La presión sigue siendo texto.
 
 ```{r}
 df %>% dim()
@@ -68,45 +51,82 @@ df %>% head()
 colSums(is.na(df))
 df %>% summary()
 nrow(distinct(df))
-```
-
-El BMI queda en tres niveles: Normal 216, Overweight 148 y Obese 10.
-
-```{r}
 df %>% count(bmi_category)
 df %>% glimpse()
 ```
 
+## Transformación
+
+`blood_pressure` se separa en `sistolica` y `diastolica`. `Normal Weight` y `Normal` pasan a ser la misma categoría. `sleep_disorder` pierde espacios al inicio y al final y luego pasa a factor, igual que `gender` y `occupation`. Quedan 374 filas y 13 columnas, 9 numéricas, sin faltantes. El BMI queda en Normal 216, Overweight 148 y Obese 10. El trastorno del sueño queda en None 219, Insomnia 77 y Sleep Apnea 78.
+
+```{r}
+df_transformacion <- df %>%
+  separate(blood_pressure, into = c("sistolica", "diastolica"), sep = "/", convert = TRUE) %>%
+  mutate(
+    bmi_category = recode(bmi_category, "Normal Weight" = "Normal"),
+    bmi_category = factor(bmi_category, levels = c("Normal", "Overweight", "Obese")),
+    sleep_disorder = factor(str_trim(as.character(sleep_disorder)), levels = c("None", "Insomnia", "Sleep Apnea")),
+    gender = factor(gender),
+    occupation = factor(occupation)
+  )
+
+df_transformacion %>% dim()
+df_transformacion %>% count(bmi_category)
+df_transformacion %>% count(sleep_disorder)
+```
+
+Las numéricas se estandarizan para las gráficas y el FAMD. `as.numeric()` evita que `scale()` deje una columna de tipo matriz. Cada numérica queda con media 0 y desviación 1. Sobre ese data frame se vuelve a recortar `sleep_disorder`.
+
+```{r}
+df_names_normalizadas <- df_transformacion %>%
+  mutate(across(.cols = where(is.numeric), .fns = ~ as.numeric(scale(.x))))
+
+num_escala <- df_names_normalizadas %>% select(where(is.numeric))
+round(sapply(num_escala, function(x) c(media = mean(x), sd = sd(x))), 4)
+
+df_names_normalizadas <- df_names_normalizadas %>%
+  mutate(
+    sleep_disorder = factor(
+      str_trim(as.character(sleep_disorder)),
+      levels = c("None", "Insomnia", "Sleep Apnea")
+    )
+  )
+```
+
+## Visualizaciones
+
+Las gráficas y la correlación usan `df_names_normalizadas`. Género y ocupación se cuentan igual que en la escala original. En los diagramas de dispersión los ejes están en desviaciones estándar. Spearman no cambia al estandarizar.
+
 Mujeres y hombres están equilibrados: 185 (49.5%) y 189 (50.5%).
 
 ```{r}
-df %>%
+df_names_normalizadas %>%
   group_by(gender) %>%
   summarise(n = n(), .groups = "drop") %>%
   mutate(prop = n / sum(n)) %>%
   ggplot(aes(x = gender, y = n)) +
   geom_col(fill = c("#CC0033", "#e319dc")) +
   geom_text(
-    aes(label = paste0(n, " | ", signif(n / nrow(df) * 100, digits = 4), "%")),
+    aes(label = paste0(n, " | ", signif(n / nrow(df_names_normalizadas) * 100, digits = 4), "%")),
     nudge_y = 8
   ) +
-  ggtitle("Porcentaje por genero") +
+  ggtitle("Porcentajes por género") +
   theme_minimal()
 ```
 
 Hay 11 ocupaciones. Nurse (73), Doctor (71) y Engineer (63) concentran la muestra. Scientist y Software Engineer tienen 4, Sales Representative 2 y Manager 1.
 
 ```{r}
-df %>%
+df_names_normalizadas %>%
   count(occupation, sort = TRUE) %>%
   mutate(occupation = reorder(occupation, n)) %>%
   ggplot(aes(x = occupation, y = n)) +
   geom_col() +
   geom_text(
-    aes(label = paste0(n, " | ", signif(n / nrow(df) * 100, digits = 4), "%")),
+    aes(label = paste0(n, " | ", signif(n / nrow(df_names_normalizadas) * 100, digits = 4), "%")),
     nudge_y = 4
   ) +
-  ggtitle("Porcentaje por ocupacion") +
+  ggtitle("Porcentajes de resultados de ocupacion") +
   theme_minimal() +
   theme(axis.text.x = element_text(angle = 45, hjust = 1))
 ```
@@ -114,11 +134,11 @@ df %>%
 La matriz de Spearman usa los nombres cortos edad, sueno, calidad, actividad, estres, sistolica, diastolica, ritmo y pasos. Calidad y duración del sueño van juntas (0.89). El estrés se mueve al revés de la duración (-0.81) y de la calidad (-0.91). El ritmo cardíaco acompaña al estrés (0.82) y va al revés de la calidad (-0.74). Sistólica y diastólica casi son la misma medida (0.98). Pasos y actividad física van juntos (0.79); pasos y duración del sueño no (0.01).
 
 ```{r}
-Matriz_correlacion <- df %>%
+Matriz_correlacion <- df_names_normalizadas %>%
   select(where(is.numeric)) %>%
   correlate(method = "spearman")
 
-cor_spearman <- cor(df %>% select(where(is.numeric)), method = "spearman")
+cor_spearman <- cor(df_names_normalizadas %>% select(where(is.numeric)), method = "spearman")
 etiquetas <- c(
   age = "edad",
   sleep_duration = "sueno",
@@ -138,7 +158,7 @@ cor_vista
 La edad y la duración del sueño suben juntas, con la ocupación marcando grupos distintos.
 
 ```{r}
-df %>%
+df_names_normalizadas %>%
   ggplot(aes(x = age, y = sleep_duration)) +
   geom_point(aes(color = occupation)) +
   geom_smooth(method = "lm")
@@ -147,7 +167,7 @@ df %>%
 Pasos y actividad física tienen pendiente positiva.
 
 ```{r}
-df %>%
+df_names_normalizadas %>%
   ggplot(aes(x = daily_steps, y = physical_activity_level)) +
   geom_point(aes(color = occupation)) +
   geom_smooth(method = "lm")
@@ -156,7 +176,7 @@ df %>%
 A más horas de sueño, menor ritmo cardíaco. El color es el trastorno del sueño.
 
 ```{r}
-df %>%
+df_names_normalizadas %>%
   ggplot(aes(x = sleep_duration, y = heart_rate)) +
   geom_point(aes(colour = sleep_disorder)) +
   geom_smooth(method = "lm")
@@ -165,30 +185,18 @@ df %>%
 Ritmo cardíaco y estrés suben juntos. El color es el BMI.
 
 ```{r}
-df %>%
+df_names_normalizadas %>%
   ggplot(aes(x = heart_rate, y = stress_level)) +
   geom_point(aes(colour = bmi_category)) +
   geom_smooth(method = "lm")
 ```
 
-## Transformación
-
-`clean_names()` ya se aplicó. Aquí solo se estandarizan las numéricas para el FAMD. Cada una queda con media 0 y desviación 1. Las gráficas de arriba siguen en las unidades originales, sobre `df`.
-
-```{r}
-df_names_normalizadas <- df %>%
-  mutate(across(where(is.numeric), scale))
-
-num_escala <- df_names_normalizadas %>% select(where(is.numeric))
-round(sapply(num_escala, function(x) c(media = mean(as.numeric(x)), sd = sd(as.numeric(x)))), 4)
-```
-
 ## FAMD
 
-El trastorno del sueño no entra al FAMD: None 219, Insomnia 77 y Sleep Apnea 78. Sirve como variable de lectura, no como variable activa.
+El trastorno del sueño no entra al FAMD: None 219, Insomnia 77 y Sleep Apnea 78. Sirve como variable de lectura, no como variable activa. Las numéricas ya están estandarizadas en `df_names_normalizadas`.
 
 ```{r}
-df %>% count(sleep_disorder)
+df_names_normalizadas %>% count(sleep_disorder)
 
 res.famd <- FAMD(df_names_normalizadas %>% select(-sleep_disorder), graph = FALSE)
 eig.val <- get_eigenvalue(res.famd)
