@@ -79,7 +79,11 @@ df_transformacion %>% count(bmi_category)
 df_transformacion %>% count(sleep_disorder)
 ```
 
-Las numéricas se estandarizan para las gráficas y el FAMD, después de quitar las filas duplicadas. De 374 filas quedan 132 perfiles distintos. `as.numeric()` evita que `scale()` deje una columna de tipo matriz. Cada numérica queda con mediana 0 y desviación 1: se resta la mediana y se divide entre la desviación estándar, calculadas sobre esos 132 perfiles.
+### Observaciones duplicadas  
+
+De 374 filas hay 132 observaciones distintas; que haya duplicados no es inusual, pero la cantidad es elevada. Dado que cada observación es una persona, y que hay varias variables númericas esperaría una proporción menor; mí hipotesís es que es una consecuencia de que los datos sean sinteticos , eliminaré los duplicados antes de continuar.    
+
+Las numéricas se estandarizan, quedando con mediana 0 y desviación 1: se resta la mediana y se divide entre la desviación estándar, calculadas sobre esos 132 perfiles.
 
 ```{r}
 df_names_normalizadas <- df_transformacion %>%
@@ -88,11 +92,11 @@ df_names_normalizadas <- df_transformacion %>%
     .cols = where(is.numeric),
     .fns = ~ as.numeric(scale(.x, center = median(.x), scale = sd(.x)))
   ))
-# conteo de observaciones
-c(filas = nrow(df_transformacion), distintas = nrow(df_names_normalizadas))
+```
+### Códificación de las variables categóricas  
 
-num_escala <- df_names_normalizadas %>% select(where(is.numeric))
-round(sapply(num_escala, function(x) c(mediana = median(x), sd = sd(x))), 4)
+```{r}
+df_names_normalizadas
 ```
 
 ## Visualizaciones
