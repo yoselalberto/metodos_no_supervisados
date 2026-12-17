@@ -10,6 +10,10 @@ library(janitor)
 options(width = 10000, pillar.width = Inf)
 
 ### data
+# Sleep Health and Lifestyle: 374 personas. Datos sintéticos de sueño, hábitos y salud cardiovascular 
+# publicados por  Laksika Tharmalingam en Kaggle. Cada renglon es una persona; el propio autor declara que
+# las observaciones son sintéticas, no describen a una población real.
+# 'Sleep Disorder' es la etiqueta.
 ## path
 data_path <- "folder/Sleep_health_and_lifestyle - Sleep_health_and_lifestyle.csv"
 ## cargado

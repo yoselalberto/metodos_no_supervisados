@@ -21,7 +21,10 @@ knitr::opts_chunk$set(
 options(cli.unicode = FALSE, width = 80, scipen = 999)
 ```
 
-El informe sigue el orden del script: vistazo inicial, transformación, visualizaciones y FAMD. Cada chunk imprime su código y, debajo, el resultado.
+## Sleep Health and Lifestyle dataset
+Conjunto de datos  Sleep Health and Lifestyle: 374 personas, son datos sintéticos de sueño, hábitos y salud cardiovascular publicados por  Laksika Tharmalingam en Kaggle. Cada renglon es una persona; el propio autor declara que las observaciones son sintéticas, no describen a una población real.  
+
+'Sleep Disorder' es la etiqueta.
 
 ## Dependencias
 
