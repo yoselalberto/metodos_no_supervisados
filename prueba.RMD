@@ -2,7 +2,7 @@
 title: "Proyecto 1"
 author: "Equipo 15"
 date: "2026-12-14"
-geometry: margin=0.9in
+geometry: margin=0.8in
 output: pdf_document
 ---
 
@@ -37,26 +37,26 @@ library(janitor)
 ```
 
 ## Datos
-
-`clean_names()` se aplica al cargar. El resto del informe usa snake_case: `gender`, `age`, `occupation`, `sleep_duration`, `quality_of_sleep`, `physical_activity_level`, `stress_level`, `bmi_category`, `blood_pressure`, `heart_rate`, `daily_steps` y `sleep_disorder`.
-
 ```{r}
+# path
 data_path <- "folder/Sleep_health_and_lifestyle - Sleep_health_and_lifestyle.csv"
+# clean_names limpia los nombres
 df <- read_csv(data_path, show_col_types = FALSE) %>% clean_names()
 ```
 
 ## Vistazo inicial
 
-Este vistazo usa `df` antes de separar la presión y de unir el BMI. Son 374 filas y 12 columnas, 7 de ellas numéricas, sin faltantes. Solo 132 filas son distintas. El BMI todavía trae cuatro etiquetas: Normal 195, Normal Weight 21, Overweight 148 y Obese 10. La edad va de 27 a 59 años (media 42), el sueño de 5.8 a 8.5 horas y la calidad de 4 a 9. El ritmo va de 65 a 86 y los pasos de 3000 a 10000. La presión sigue siendo texto.
+Son 374 filas y 12 columnas, 7 de ellas numéricas, sin faltantes. Solo 132 filas son distintas. El BMI todavía trae cuatro etiquetas: Normal 195, Normal Weight 21, Overweight 148 y Obese 10. La edad va de 27 a 59 años (media 42), el sueño de 5.8 a 8.5 horas y la calidad de 4 a 9. El ritmo va de 65 a 86 y los pasos de 3000 a 10000. La presión sigue siendo texto.
 
 ```{r}
-df %>% dim()
-df %>% head()
-colSums(is.na(df))
-df %>% summary()
-nrow(distinct(df))
-df %>% count(bmi_category)
 df %>% glimpse()
+# no hay nulos
+colSums(is.na(df)) == 0
+df %>% summary()
+# 132 filas son distintas
+nrow(distinct(df))
+# BMI tiene 4 etiquetas: Normal 195, Normal Weight 21, Overweight 148 y Obese 10
+df %>% count(bmi_category)
 ```
 
 ## Transformación
@@ -79,29 +79,27 @@ df_transformacion %>% count(bmi_category)
 df_transformacion %>% count(sleep_disorder)
 ```
 
-Las numéricas se estandarizan para las gráficas y el FAMD. `as.numeric()` evita que `scale()` deje una columna de tipo matriz. Cada numérica queda con media 0 y desviación 1. Sobre ese data frame se vuelve a recortar `sleep_disorder`.
+Las numéricas se estandarizan para las gráficas y el FAMD, después de quitar las filas duplicadas. De 374 filas quedan 132 perfiles distintos. `as.numeric()` evita que `scale()` deje una columna de tipo matriz. Cada numérica queda con mediana 0 y desviación 1: se resta la mediana y se divide entre la desviación estándar, calculadas sobre esos 132 perfiles.
 
 ```{r}
 df_names_normalizadas <- df_transformacion %>%
-  mutate(across(.cols = where(is.numeric), .fns = ~ as.numeric(scale(.x))))
+  distinct() %>%
+  mutate(across(
+    .cols = where(is.numeric),
+    .fns = ~ as.numeric(scale(.x, center = median(.x), scale = sd(.x)))
+  ))
+# conteo de observaciones
+c(filas = nrow(df_transformacion), distintas = nrow(df_names_normalizadas))
 
 num_escala <- df_names_normalizadas %>% select(where(is.numeric))
-round(sapply(num_escala, function(x) c(media = mean(x), sd = sd(x))), 4)
-
-df_names_normalizadas <- df_names_normalizadas %>%
-  mutate(
-    sleep_disorder = factor(
-      str_trim(as.character(sleep_disorder)),
-      levels = c("None", "Insomnia", "Sleep Apnea")
-    )
-  )
+round(sapply(num_escala, function(x) c(mediana = median(x), sd = sd(x))), 4)
 ```
 
 ## Visualizaciones
 
-Las gráficas y la correlación usan `df_names_normalizadas`. Género y ocupación se cuentan igual que en la escala original. En los diagramas de dispersión los ejes están en desviaciones estándar. Spearman no cambia al estandarizar.
+Las gráficas y la correlación usan `df_names_normalizadas`, ya sin filas duplicadas. En los diagramas de dispersión los ejes están en desviaciones estándar. Spearman no cambia al estandarizar.
 
-Mujeres y hombres están equilibrados: 185 (49.5%) y 189 (50.5%).
+Mujeres y hombres siguen equilibrados: 65 (49.2%) y 67 (50.8%).
 
 ```{r}
 df_names_normalizadas %>%
@@ -118,7 +116,7 @@ df_names_normalizadas %>%
   theme_minimal()
 ```
 
-Hay 11 ocupaciones. Nurse (73), Doctor (71) y Engineer (63) concentran la muestra. Scientist y Software Engineer tienen 4, Sales Representative 2 y Manager 1.
+Hay 11 ocupaciones. Nurse (29), Doctor (24) y Engineer (22) concentran la muestra. Lawyer y Teacher tienen 15, Accountant 11, Salesperson 9, Software Engineer 3, Scientist 2, y Manager y Sales Representative 1.
 
 ```{r}
 df_names_normalizadas %>%
@@ -135,7 +133,7 @@ df_names_normalizadas %>%
   theme(axis.text.x = element_text(angle = 45, hjust = 1))
 ```
 
-La matriz de Spearman usa los nombres cortos edad, sueno, calidad, actividad, estres, sistolica, diastolica, ritmo y pasos. Calidad y duración del sueño van juntas (0.89). El estrés se mueve al revés de la duración (-0.81) y de la calidad (-0.91). El ritmo cardíaco acompaña al estrés (0.82) y va al revés de la calidad (-0.74). Sistólica y diastólica casi son la misma medida (0.98). Pasos y actividad física van juntos (0.79); pasos y duración del sueño no (0.01).
+La matriz de Spearman usa los nombres cortos edad, sueno, calidad, actividad, estres, sistolica, diastolica, ritmo y pasos. Calidad y duración del sueño van juntas (0.88). El estrés se mueve al revés de la duración (-0.83) y de la calidad (-0.90). El ritmo cardíaco acompaña al estrés (0.75) y va al revés de la calidad (-0.74). Sistólica y diastólica casi son la misma medida (0.98). Pasos y actividad física van juntos (0.73); pasos y duración del sueño quedan en 0.07.
 
 ```{r}
 Matriz_correlacion <- df_names_normalizadas %>%
@@ -197,7 +195,7 @@ df_names_normalizadas %>%
 
 ## FAMD
 
-El trastorno del sueño no entra al FAMD: None 219, Insomnia 77 y Sleep Apnea 78. Sirve como variable de lectura, no como variable activa. Las numéricas ya están estandarizadas en `df_names_normalizadas`.
+El trastorno del sueño no entra al FAMD: None 73, Insomnia 29 y Sleep Apnea 30. Sirve como variable de lectura, no como variable activa. Las numéricas ya están estandarizadas en `df_names_normalizadas`.
 
 ```{r}
 df_names_normalizadas %>% count(sleep_disorder)
@@ -207,7 +205,7 @@ eig.val <- get_eigenvalue(res.famd)
 eig.val
 ```
 
-El codo queda en dos componentes: Dim.1 explica 19.87% y Dim.2 19.01%, juntos 38.88%. Dim.3 todavía aporta 10.32% (acumulado 49.20%) y más adelante se ve que es el eje de pasos y actividad física. Dos dimensiones no alcanzan para resumir el archivo.
+El codo queda en dos componentes: Dim.1 explica 19.79% y Dim.2 17.49%, juntos 37.29%. Dim.3 todavía aporta 9.64% (acumulado 46.92%) y más adelante se ve que es el eje de pasos y actividad física. Dos dimensiones no alcanzan para resumir el archivo.
 
 ```{r famd-scree, fig.height=4}
 fviz_screeplot(res.famd)
@@ -215,7 +213,7 @@ fviz_screeplot(res.famd)
 
 ### Variables
 
-En Dim.1 pesan occupation (16.3%), bmi_category (15.1%), diastolica (14.6%) y sistolica (13.9%). En Dim.2 pesan age (18.0%), occupation (16.8%), quality_of_sleep (11.8%), stress_level (11.1%) y gender (10.2%). La edad aporta 1.1% a la dimensión 1: su peso está en la 2. En Dim.3, daily_steps aporta 30.1%, occupation 27.1% y physical_activity_level 26.9%.
+En Dim.1 pesan quality_of_sleep (16.5%), sleep_duration (14.9%), heart_rate (14.1%) y stress_level (13.2%). En Dim.2 pesan age (19.8%), occupation (16.8%), diastolica (14.4%), sistolica (11.9%) y gender (9.7%). La edad aporta 0.4% a la dimensión 1: su peso está en la 2. En Dim.3, daily_steps aporta 34.6%, occupation 22.5% y physical_activity_level 18.9%.
 
 ```{r}
 var <- get_famd_var(res.famd)
@@ -233,7 +231,7 @@ fviz_contrib(res.famd, "var", axes = 2)
 
 ### Variables cuantitativas
 
-Tres pares quedan juntos en el plano (Dim.1, Dim.2). Sueño y calidad: (-0.65, 0.56) y (-0.64, 0.70). Sistólica y diastólica: (0.78, 0.48) y (0.80, 0.52), casi el mismo punto. Ritmo y estrés: (0.66, -0.45) y (0.60, -0.68), mismo cuadrante y más separados.
+Tres pares quedan juntos en el plano (Dim.1, Dim.2). Sueño y calidad: (-0.80, 0.26) y (-0.85, 0.40). Sistólica y diastólica: (0.61, 0.68) y (0.58, 0.74), casi el mismo punto. Ritmo y estrés: (0.78, -0.17) y (0.76, -0.37), mismo cuadrante y más separados.
 
 ```{r}
 quanti.var <- get_famd_var(res.famd, "quanti.var")
@@ -252,7 +250,7 @@ fviz_famd_var(
 
 ### Variables cualitativas
 
-Sales Representative cae en el extremo (4.96, -5.48), pero solo hay 2 personas. Nurse (2.48, 2.33, n = 73) y Engineer (-2.25, 1.09, n = 63) se separan con más muestra. Female y Male casi coinciden en Dim.1 (0.17 y -0.17) y se abren en Dim.2 (1.35 y -1.32). Normal (-1.45, -0.52) queda frente a Overweight (1.92, 0.93) y Obese (2.80, -2.42).
+Sales Representative cae en el extremo (6.51, -3.08), pero solo hay 1 persona. Nurse (1.14, 2.53, n = 29) y Engineer (-2.12, 0.00, n = 22) se separan con más muestra. Female y Male casi coinciden en Dim.1 (-0.18 y 0.18) y se abren en Dim.2 (1.22 y -1.18). Normal (-1.25, -0.91) queda frente a Overweight (1.31, 1.42) y Obese (3.32, -1.09).
 
 ```{r}
 quali.var <- get_famd_var(res.famd, "quali.var")
@@ -269,7 +267,7 @@ fviz_famd_var(
 
 ### Individuos
 
-El cos2 medio de Dim.1 + Dim.2 es 0.42: el plano representa a los individuos solo a medias. Las etiquetas de cada persona se omiten porque son 374 puntos.
+El cos2 medio de Dim.1 + Dim.2 es 0.39: el plano representa a los individuos solo a medias. Las etiquetas de cada persona se omiten porque son 132 puntos.
 
 ```{r}
 ind <- get_famd_ind(res.famd)
@@ -285,7 +283,7 @@ fviz_famd_ind(
 )
 ```
 
-El género aporta 10.2% a Dim.2 y 0.2% a Dim.1, así que la separación es sobre todo vertical. La ocupación aporta en todas las dimensiones (16%, 17%, 27%, 34% y 63%). Manager (n = 1) y Sales Representative (n = 2) estiran el plano.
+El género aporta 9.7% a Dim.2 y 0.2% a Dim.1, así que la separación es sobre todo vertical. La ocupación aporta en todas las dimensiones (12%, 17%, 23%, 36% y 64%). Manager (n = 1) y Sales Representative (n = 1) estiran el plano.
 
 ```{r famd-grupos, fig.height=5.5}
 colores <- c(
