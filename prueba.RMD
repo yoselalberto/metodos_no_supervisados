@@ -99,7 +99,13 @@ df_names_normalizadas <- df_transformacion %>%
 ```
 ### Códificación de las variables categóricas  
 
-Género, ocupación y BMI pasan a indicadores, una columna por nivel, incluidos Software Engineer, Scientist, Sales Representative, Manager y Obese. Cada bloque se divide entre \(\sqrt{2}\): un cambio de categoría aporta distancia 1, igual que una desviación estándar de una numérica. `df_map` conserva esa escala y alimenta t-SNE y UMAP. `df_pca` resta la media de cada columna y no reescala; es la entrada de PCA. `sleep_disorder` no entra a estas matrices: sigue en `df_names_normalizadas` para colorear, en el mismo orden de filas.
+PCA, t-SNE y UMAP piden columnas numéricas y miden distancias euclídeas. Género, ocupación y BMI son factores. Si se quedan fuera, el plano se arma solo con las nueve numéricas y se pierden la ocupación, el género y el BMI. Por eso cada una pasa a indicadores, una columna por nivel: 2 de género, 11 de ocupación y 3 de BMI. Entran los oficios con poca gente (Software Engineer 3, Scientist 2, Sales Representative 1, Manager 1) y Obese, que en estas 132 filas son 7 personas.
+
+Con todas las columnas de un bloque, dos niveles distintos quedan a la misma distancia. Si se omite un nivel de referencia, ese nivel queda más cerca de los demás que los demás entre sí. Los cuatro oficios raros no se juntan en un "otro": no son el mismo trabajo. En Kuhn y Johnson un indicador se considera raro cuando el cociente entre la frecuencia del valor mayoritario y la del minoritario llega a 19. Esos cuatro oficios lo pasan (43, 65, 131 y 131). Obese queda en 17.9, por debajo del corte. Ese criterio está pensado para modelos predictivos y para columnas que después se dividen entre su desviación estándar. Aquí no se dividen: un caso único queda a un paso, el mismo que separa a Nurse de Doctor.
+
+Cada bloque se divide entre \(\sqrt{2}\). Quien cambia de nivel se mueve en dos columnas, de \(1/\sqrt{2}\) a 0 y de 0 a \(1/\sqrt{2}\), y la distancia en ese bloque es 1, igual que una desviación estándar de una numérica. BMI ya está ordenado (Normal, Overweight, Obese), pero un solo puntaje lineal pondría a Overweight a mitad de camino entre Normal y Obese. El indicador deja los tres niveles a la misma distancia y no impone ese paso.
+
+`df_map` conserva los ceros y los \(1/\sqrt{2}\). t-SNE y UMAP usan distancias, y restar la media no las cambia. `df_pca` sí resta la media de cada columna, porque el PCA mira la varianza alrededor de la media, y no reescala. Las numéricas ya tienen desviación 1. Dividir cada indicador entre la suya estiraría los niveles raros: Manager y Sales Representative, con una sola persona, quedarían a unas 11.5 desviaciones del resto en esa columna. `sleep_disorder` no entra a estas matrices. Es la etiqueta, y codificarla metería el trastorno dentro de los ejes. Sigue en `df_names_normalizadas` para colorear, en el mismo orden de filas.
 
 ```{r}
 orden_indicadoras <- df_names_normalizadas %>%
