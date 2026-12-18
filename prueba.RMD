@@ -26,9 +26,17 @@ Conjunto de datos  Sleep Health and Lifestyle: 374 personas, son datos sintétic
 
 'Sleep Disorder' es la etiqueta.  
 
-## Sleep Health and Lifestyle dataset  
+## Métodos no supervisados
 
-Exploraremos tecnicas de análisis no supervisado para analizar el conjunto de datos, en particular PCA, T-SNE, y Umap.
+Los tres métodos usan las matrices de la codificación, que se arman más adelante, y dejan `sleep_disorder` fuera del ajuste. Esa columna solo colorea los puntos. El PCA resume la varianza con ejes lineales. t-SNE y UMAP dibujan vecindades.
+
+El PCA busca las direcciones en las que más varían las 25 columnas. Cada componente es una combinación lineal de esas columnas, y quedan ordenadas: la primera recoge más varianza que la segunda. En este archivo corre sobre `df_pca`, que ya está centrada, y no se vuelve a dividir entre la desviación estándar. El resultado dice cuántos ejes bastan y qué variables los arman. Como la combinación es lineal, resume las tendencias rectas. Un grupo que solo se distingue por sus vecinos cercanos puede quedar repartido entre varios ejes.
+
+t-SNE arma un mapa, en general de dos dimensiones, para que las personas parecidas en `df_map` queden juntas. En el espacio original convierte las distancias en probabilidades de vecindad: alrededor de cada punto hay una campana de Gauss, y la perplejidad fija cuántos vecinos pesan. En el mapa la campana se cambia por una t de Student, de colas más pesadas, y se acerca una distribución a la otra minimizando la divergencia de Kullback-Leibler. El dibujo muestra grupos locales. La separación entre dos grupos en el plano no es su distancia en `df_map`, y el mapa se mueve si cambian la perplejidad o la semilla.
+
+UMAP también parte de los vecinos en `df_map`. Arma un grafo ponderado de vecinos cercanos y busca un plano cuyo grafo se parezca a ese, midiendo la diferencia con una entropía cruzada. El número de vecinos decide qué tan amplio es el tramo de datos que mira cada punto. La distancia mínima del plano decide qué tan apretados quedan. En la práctica conserva más la disposición general que t-SNE, aunque las distancias del dibujo tampoco son las de `df_map`.
+
+El PCA dice qué variables empujan los ejes y cuánta varianza juntan. t-SNE y UMAP dicen quién queda al lado de quién. Un grupo que sale en un mapa y además se alinea con un eje del PCA es más firme que uno que solo aparece en un dibujo.
 
 ## Dependencias
 
