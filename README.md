@@ -4,9 +4,7 @@ Curso de métodos no supervisados.
 
 - `WDBC2026_1_1.R` hace el PCA del diagnóstico de Wisconsin.
 - `WDBC2026_2.R` hace t-SNE sobre el mismo archivo.
-- `WDBC2026_3.R` hace UMAP sobre el mismo archivo.
-- `unsupervised_internal.R` repite esa secuencia con Sleep Health and Lifestyle.
-- `unsupervised_external.R` agrupa ese archivo de sueño (k-means y Ward). Las figuras quedan en `output_sleep_unsupervised/`.
+- `WDBC2026_3.R` hace UMAP sobre el mismo archivo.`output_sleep_unsupervised/`.
 - `Trabajo1.R` hace el FAMD del archivo de sueño.
 
 ## Qué necesita cada persona

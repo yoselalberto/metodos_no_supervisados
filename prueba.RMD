@@ -24,7 +24,11 @@ options(cli.unicode = FALSE, width = 80, scipen = 999)
 ## Sleep Health and Lifestyle dataset
 Conjunto de datos  Sleep Health and Lifestyle: 374 personas, son datos sintéticos de sueño, hábitos y salud cardiovascular publicados por  Laksika Tharmalingam en Kaggle. Cada renglon es una persona; el propio autor declara que las observaciones son sintéticas, no describen a una población real.  
 
-'Sleep Disorder' es la etiqueta.
+'Sleep Disorder' es la etiqueta.  
+
+## Sleep Health and Lifestyle dataset  
+
+Exploraremos tecnicas de análisis no supervisado para analizar el conjunto de datos, en particular PCA, T-SNE, y Umap.
 
 ## Dependencias
 
@@ -95,8 +99,50 @@ df_names_normalizadas <- df_transformacion %>%
 ```
 ### Códificación de las variables categóricas  
 
+Género, ocupación y BMI pasan a indicadores, una columna por nivel, incluidos Software Engineer, Scientist, Sales Representative, Manager y Obese. Cada bloque se divide entre \(\sqrt{2}\): un cambio de categoría aporta distancia 1, igual que una desviación estándar de una numérica. `df_map` conserva esa escala y alimenta t-SNE y UMAP. `df_pca` resta la media de cada columna y no reescala; es la entrada de PCA. `sleep_disorder` no entra a estas matrices: sigue en `df_names_normalizadas` para colorear, en el mismo orden de filas.
+
 ```{r}
-df_names_normalizadas
+orden_indicadoras <- df_names_normalizadas %>%
+  select(gender, occupation, bmi_category) %>%
+  map(levels) %>%
+  imap(~ paste0(.y, "_", make_clean_names(.x))) %>%
+  unlist(use.names = FALSE)
+
+indicadoras <- df_names_normalizadas %>%
+  select(gender, occupation, bmi_category) %>%
+  mutate(fila = row_number()) %>%
+  pivot_longer(
+    cols = -fila,
+    names_to = "variable",
+    values_to = "nivel"
+  ) %>%
+  mutate(
+    columna = make_clean_names(
+      str_c(variable, "_", as.character(nivel)),
+      allow_dupes = TRUE
+    ),
+    valor = 1 / sqrt(2)
+  ) %>%
+  pivot_wider(
+    id_cols = fila,
+    names_from = columna,
+    values_from = valor,
+    values_fill = 0
+  ) %>%
+  arrange(fila) %>%
+  select(all_of(orden_indicadoras))
+
+df_map <- df_names_normalizadas %>%
+  select(where(is.numeric)) %>%
+  bind_cols(indicadoras)
+
+df_pca <- df_map %>%
+  mutate(across(everything(), ~ .x - mean(.x)))
+
+df_map %>% dim()
+df_pca %>% dim()
+# primeras filas
+df_map %>% names()
 ```
 
 ## Visualizaciones
