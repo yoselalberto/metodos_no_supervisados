@@ -53,6 +53,7 @@ library(FactoMineR)
 library(factoextra)
 library(corrr)
 library(janitor)
+library(Rtsne)
 ```
 
 ## Datos
@@ -231,7 +232,7 @@ cor_vista
 
 ## PCA
 
-El PCA corre sobre `df_habitos`: 132 filas y 25 columnas, ya están centradas y normalizadas.
+El PCA usa `df_habitos`: 132 filas y 25 columnas, ya están centradas y normalizadas.
 `sleep_disorder` no entra: None 73, Insomnia 29 y Sleep Apnea 30 quedan solo para colorear, en el mismo orden de filas que `df_names_normalizadas`.
 
 Dentro de cada bloque de indicadores las columnas suman una constante.
@@ -267,6 +268,256 @@ round(var$contrib[, 1:3], 1)
 round(var$coord[, 1:2], 2)
 ```
 
+## t-SNE
+
+El t-SNE usa `Rtsne` sobre `df_habitos`: 132 filas y 25 columnas, ya centradas. No se reescala. 
+`sleep_disorder` no entra al ajuste; queda en `df_names_normalizadas` para colorear, en el mismo orden de filas.
+
+`Rtsne` pide filas distintas, en `df_habitos` hay 109 perfiles únicos: 23 filas repiten un vector de hábitos; 
+hay 22 perfiles repetidos y en los 22 el trastorno no coincide, por eso `check_duplicates = FALSE`. 
+Esas copias caen en el mismo sitio del mapa; si traen etiquetas distintas, el color se mezcla en un solo punto. 
+Se conservan las 132 filas para no romper el orden del PCA.
+
+Con 132 observaciones, `Rtsne` exige `3 * perplexity < 131`, así que la perplejidad máxima es 43. 
+La divergencia de Kullback-Leibler se compara solo entre corridas con la misma perplejidad: 
+al cambiar la perplejidad cambia la vecindad de referencia. La etiqueta no elige el modelo.
+
+```{r tsne-entrada}
+X_tsne <- as.matrix(df_habitos)
+n_tsne <- nrow(X_tsne)
+n_perfiles <- nrow(distinct(df_habitos))
+n_repetidas <- sum(duplicated(df_habitos))
+perplexity_max <- floor((n_tsne - 2) / 3)
+
+c(
+  filas = n_tsne,
+  perfiles_unicos = n_perfiles,
+  filas_repetidas = n_repetidas,
+  perplexity_max = perplexity_max
+)
+
+df_habitos %>%
+  mutate(sleep_disorder = df_names_normalizadas$sleep_disorder) %>%
+  group_by(across(-sleep_disorder)) %>%
+  summarise(
+    n = n(),
+    n_trastornos = n_distinct(sleep_disorder),
+    .groups = "drop"
+  ) %>%
+  filter(n > 1) %>%
+  summarise(
+    perfiles_repetidos = n(),
+    con_etiquetas_distintas = sum(n_trastornos > 1)
+  )
+
+colores_trastorno <- c(
+  "None" = "#1B9E77",
+  "Insomnia" = "#D95F02",
+  "Sleep Apnea" = "#7570B3"
+)
+```
+
+### Mapa con valores por defecto
+
+Primero corre `Rtsne` con los valores por defecto: `perplexity = 30`, `eta = 200` y `max_iter = 1000`. La semilla es 123.
+
+```{r tsne-default}
+set.seed(123)
+fit_tsne_default <- Rtsne(
+  X_tsne,
+  check_duplicates = FALSE
+)
+
+mapa_tsne_default <- tibble(
+  tsne1 = fit_tsne_default$Y[, 1],
+  tsne2 = fit_tsne_default$Y[, 2],
+  sleep_disorder = df_names_normalizadas$sleep_disorder
+)
+
+c(
+  perplexity = fit_tsne_default$perplexity,
+  eta = fit_tsne_default$eta,
+  max_iter = fit_tsne_default$max_iter,
+  kl = tail(fit_tsne_default$itercosts, 1)
+)
+```
+
+```{r tsne-default-mapa, fig.height=4.8}
+ggplot(mapa_tsne_default, aes(tsne1, tsne2)) +
+  geom_point(size = 1.7, alpha = 0.8) +
+  theme_bw() +
+  labs(
+    title = "t-SNE con valores por defecto",
+    subtitle = "perplexity = 30, eta = 200",
+    x = "t-SNE 1",
+    y = "t-SNE 2"
+  )
+```
+
+```{r tsne-default-color, fig.height=4.8}
+ggplot(mapa_tsne_default, aes(tsne1, tsne2, color = sleep_disorder)) +
+  geom_point(size = 1.7, alpha = 0.85) +
+  scale_color_manual(values = colores_trastorno) +
+  theme_bw() +
+  labs(
+    title = "t-SNE por defecto, coloreado por trastorno",
+    x = "t-SNE 1",
+    y = "t-SNE 2",
+    color = NULL
+  )
+```
+
+En el mapa aparecen grupos locales compactos y una nube más abierta; al colorear, None se concentra en varios de los grupos compactos;
+ Insomnia y Sleep Apnea se mezclan más en la nube abierta. 
+
+### Perplejidad
+
+La perplejidad fija cuántos vecinos pesan. Se prueban 5, 10, 15, 20, 25, 30 y 40, todas por debajo de 43. Cada corrida usa `max_iter = 1000`, `eta = 200` y semilla 123.
+
+```{r tsne-perplexity, fig.height=7.2}
+perplexities <- c(5, 10, 15, 20, 25, 30, 40)
+
+fits_perplexity <- lapply(perplexities, function(p) {
+  set.seed(123)
+  Rtsne(
+    X_tsne,
+    perplexity = p,
+    eta = 200,
+    max_iter = 1000,
+    check_duplicates = FALSE,
+    verbose = FALSE
+  )
+})
+
+mapa_perplexity <- bind_rows(lapply(seq_along(perplexities), function(i) {
+  tibble(
+    tsne1 = fits_perplexity[[i]]$Y[, 1],
+    tsne2 = fits_perplexity[[i]]$Y[, 2],
+    perplexity = perplexities[i],
+    sleep_disorder = df_names_normalizadas$sleep_disorder
+  )
+}))
+
+ggplot(mapa_perplexity, aes(tsne1, tsne2, color = sleep_disorder)) +
+  geom_point(size = 1.1, alpha = 0.8) +
+  scale_color_manual(values = colores_trastorno) +
+  facet_wrap(~perplexity, labeller = label_both, scales = "free") +
+  theme_bw() +
+  theme(legend.position = "bottom") +
+  labs(
+    title = "t-SNE: exploración de perplexity",
+    x = NULL,
+    y = NULL,
+    color = NULL
+  )
+```
+
+Con perplejidad 5, 10 y 15 el plano se parte en muchos grupitos: cada punto mira un vecindario demasiado pequeño;
+en 20 los grupos siguen siendo muchos; en 25 y 30 quedan grupos locales compactos y una zona más abierta, sin un único bloque; 
+en 40, varios grupos se acercan y el mapa mira vecindades más amplias. 
+Se eligé 30, es el valor por defecto de `Rtsne`, y el dibujo sigue siendo legible.
+
+### Tasa de aprendizaje
+
+`eta` es la tasa de aprendizaje. Se cruza `perplexity` en 10, 15, 20, 25 y 30 con `eta` en 50, 100, 150 y 200. A perplejidad fija, la KL final (`itercosts`) sí se puede comparar.
+
+```{r tsne-eta, fig.height=8.4}
+rejilla_eta <- expand.grid(
+  perplexity = c(10, 15, 20, 25, 30),
+  eta = c(50, 100, 150, 200)
+)
+
+fits_eta <- lapply(seq_len(nrow(rejilla_eta)), function(i) {
+  set.seed(123)
+  Rtsne(
+    X_tsne,
+    perplexity = rejilla_eta$perplexity[i],
+    eta = rejilla_eta$eta[i],
+    max_iter = 1000,
+    check_duplicates = FALSE,
+    verbose = FALSE
+  )
+})
+
+mapa_eta <- bind_rows(lapply(seq_len(nrow(rejilla_eta)), function(i) {
+  tibble(
+    tsne1 = fits_eta[[i]]$Y[, 1],
+    tsne2 = fits_eta[[i]]$Y[, 2],
+    perplexity = rejilla_eta$perplexity[i],
+    eta = rejilla_eta$eta[i],
+    sleep_disorder = df_names_normalizadas$sleep_disorder,
+    kl = tail(fits_eta[[i]]$itercosts, 1)
+  )
+}))
+
+ggplot(mapa_eta, aes(tsne1, tsne2, color = sleep_disorder)) +
+  geom_point(size = 0.85, alpha = 0.8) +
+  scale_color_manual(values = colores_trastorno) +
+  facet_wrap(eta ~ perplexity, labeller = label_both, scales = "free", ncol = 5) +
+  theme_bw() +
+  theme(legend.position = "bottom") +
+  labs(
+    title = "t-SNE: perplexity x eta",
+    x = NULL,
+    y = NULL,
+    color = NULL
+  )
+```
+
+```{r tsne-eta-kl}
+mapa_eta %>%
+  distinct(perplexity, eta, kl) %>%
+  mutate(kl = round(kl, 4)) %>%
+  arrange(perplexity, eta)
+```
+
+En perplejidad 30 los cuatro valores de `eta` siguen dibujando grupos locales; la KL más baja de esa fila es `eta = 50` (0.0987); 
+el valor por defecto `eta = 200` queda en 0.1273; el mapa de `eta = 50` no se colapsa ni se parte en grupitos, así que se eligé esa tasa.
+
+### Modelo final
+
+El modelo final es `perplexity = 30` y `eta = 50`, con `max_iter = 1000`, semilla 123 y `check_duplicates = FALSE`.
+La perplejidad 30 evita los grupitos de 5 a 15 y el tope de 43. Dentro de esa perplejidad, `eta = 50` deja el mapa legible y baja la KL respecto de 100, 150 y 200.
+
+```{r tsne-final}
+set.seed(123)
+fit_tsne_final <- Rtsne(
+  X_tsne,
+  perplexity = 30,
+  eta = 50,
+  max_iter = 1000,
+  check_duplicates = FALSE
+)
+
+mapa_tsne_final <- tibble(
+  tsne1 = fit_tsne_final$Y[, 1],
+  tsne2 = fit_tsne_final$Y[, 2],
+  sleep_disorder = df_names_normalizadas$sleep_disorder
+)
+
+c(
+  n = nrow(mapa_tsne_final),
+  perplexity = fit_tsne_final$perplexity,
+  eta = fit_tsne_final$eta,
+  kl = tail(fit_tsne_final$itercosts, 1)
+)
+```
+
+```{r tsne-final-mapa, fig.height=4.8}
+ggplot(mapa_tsne_final, aes(tsne1, tsne2)) +
+  geom_point(size = 1.7, alpha = 0.8) +
+  theme_bw() +
+  labs(
+    title = "t-SNE: modelo final",
+    subtitle = "perplexity = 30, eta = 50",
+    x = "t-SNE 1",
+    y = "t-SNE 2"
+  )
+```
+
+En las vecindades hay grupos compactos y una nube más abierta; las observaciones repetidas de `df_habitos` ocupan el mismo sitio.
+Cuando esas copias traen trastornos distintos, ningún mapa de hábitos puede separarlas.
+
 ## Visualización de los grupos
 
 ### PCA
@@ -284,4 +535,24 @@ fviz_pca_ind(
   ellipse.type = "confidence",
   label = "none"
 )
+```
+
+### t-SNE
+
+El color usa `sleep_disorder` del modelo final; None aparece en varios grupos compactos. 
+Insomnia y Sleep Apnea se mezclan más entre sí y con None en la nube abierta. 
+El t-SNE recupera vecindades de hábitos; no arma tres bloques limpios de trastorno.
+
+```{r tsne-grupos, fig.height=5.2}
+ggplot(mapa_tsne_final, aes(tsne1, tsne2, color = sleep_disorder)) +
+  geom_point(size = 1.8, alpha = 0.85) +
+  scale_color_manual(values = colores_trastorno) +
+  theme_bw() +
+  labs(
+    title = "t-SNE final coloreado por sleep_disorder",
+    subtitle = "perplexity = 30, eta = 50",
+    x = "t-SNE 1",
+    y = "t-SNE 2",
+    color = NULL
+  )
 ```
