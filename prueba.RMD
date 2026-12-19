@@ -27,7 +27,7 @@ Cada renglon es una persona; el propio autor declara que las observaciones son s
 
 ## Métodos no supervisados
 
-Los tres métodos usan `df_pca` y dejan `sleep_disorder` fuera del ajuste. Esa columna solo colorea los puntos; el PCA resume la varianza con ejes lineales, t-SNE y UMAP dibujan vecindades.
+Los tres métodos usan `df_habitos` y dejan `sleep_disorder` fuera del ajuste. Esa columna solo colorea los puntos; el PCA resume la varianza con ejes lineales, t-SNE y UMAP dibujan vecindades.
 
 El PCA busca las direcciones en las que más varían las 25 columnas, cada componente es una combinación lineal de esas columnas, y quedan ordenadas: 
 la primera recoge más varianza que la segunda,  el resultado dice cuántos ejes bastan y qué variables los componen. 
@@ -123,7 +123,7 @@ Con todas las columnas de un bloque, dos niveles distintos quedan a la misma dis
 Cada bloque se divide entre \(\sqrt{2}\), quien cambia de nivel se mueve en dos columnas, de \(1/\sqrt{2}\) a 0 y de 0 a \(1/\sqrt{2}\), y la distancia en ese bloque es 1, igual que una desviación estándar de una numérica. 
 BMI ya está ordenado (Normal, Overweight, Obese), aún así el indicador deja los tres niveles a la misma distancia y no impone el orden.
 
-`df_pca` resta la media de cada columna, porque el PCA mira la varianza alrededor de la media, y no reescala. 
+`df_habitos` resta la media de cada columna, porque el PCA mira la varianza alrededor de la media, y no reescala. 
 Las numéricas ya tienen desviación 1, dividir cada indicador entre su desviación estiraría los niveles raros. 
 Restar la media no cambia las distancias euclídeas, así que t-SNE y UMAP pueden usar la misma tabla. `sleep_disorder` no entra. 
 Es la etiqueta, y codificarla metería el trastorno dentro de los ejes. Sigue en `df_names_normalizadas` para colorear, en el mismo orden de filas.
@@ -159,7 +159,7 @@ indicadoras <- df_names_normalizadas %>%
   arrange(fila) %>%
   select(all_of(orden_indicadoras))
 
-df_pca <- df_names_normalizadas %>%
+df_habitos <- df_names_normalizadas %>%
   select(where(is.numeric)) %>%
   bind_cols(indicadoras) %>%
   mutate(across(everything(), ~ .x - mean(.x)))
@@ -170,14 +170,14 @@ df_pca <- df_names_normalizadas %>%
 # Las columnas no se reescalan; dividir un indicador entre su desviación estiraría
 # los niveles raros. Con distancia coseno sí importaría el origen, y aquí no se usa.
 
-df_pca %>% dim()
+df_habitos %>% dim()
 # primeras filas
-df_pca %>% names()
+df_habitos %>% names()
 ```
 
 ## Visualizaciones
 
-Los conteos de género y ocupación siguen en `df_names_normalizadas`: esas categorías ya no son columnas de `df_pca`. Las dispersiones y Spearman usan las nueve numéricas de `df_pca`. Restar la media no cambia los rangos, así que Spearman queda igual. En los diagramas de dispersión la unidad sigue siendo la desviación estándar y el cero es la media.
+Los conteos de género y ocupación siguen en `df_names_normalizadas`: esas categorías ya no son columnas de `df_habitos`. Las dispersiones y Spearman usan las nueve numéricas de `df_habitos`. Restar la media no cambia los rangos, así que Spearman queda igual. En los diagramas de dispersión la unidad sigue siendo la desviación estándar y el cero es la media.
 
 Mujeres y hombres siguen equilibrados: 65 (49.2%) y 67 (50.8%).
 
@@ -221,11 +221,11 @@ numericas <- c(
   "stress_level", "sistolica", "diastolica", "heart_rate", "daily_steps"
 )
 
-Matriz_correlacion <- df_pca %>%
+Matriz_correlacion <- df_habitos %>%
   select(all_of(numericas)) %>%
   correlate(method = "spearman")
 
-cor_spearman <- cor(df_pca %>% select(all_of(numericas)), method = "spearman")
+cor_spearman <- cor(df_habitos %>% select(all_of(numericas)), method = "spearman")
 etiquetas <- c(
   age = "edad",
   sleep_duration = "sueno",
@@ -245,7 +245,7 @@ cor_vista
 La edad y la duración del sueño suben juntas, con la ocupación marcando grupos distintos.
 
 ```{r}
-df_pca %>%
+df_habitos %>%
   mutate(occupation = df_names_normalizadas$occupation) %>%
   ggplot(aes(x = age, y = sleep_duration)) +
   geom_point(aes(color = occupation)) +
@@ -255,7 +255,7 @@ df_pca %>%
 Pasos y actividad física tienen pendiente positiva.
 
 ```{r}
-df_pca %>%
+df_habitos %>%
   mutate(occupation = df_names_normalizadas$occupation) %>%
   ggplot(aes(x = daily_steps, y = physical_activity_level)) +
   geom_point(aes(color = occupation)) +
@@ -265,7 +265,7 @@ df_pca %>%
 A más horas de sueño, menor ritmo cardíaco. El color es el trastorno del sueño.
 
 ```{r}
-df_pca %>%
+df_habitos %>%
   mutate(sleep_disorder = df_names_normalizadas$sleep_disorder) %>%
   ggplot(aes(x = sleep_duration, y = heart_rate)) +
   geom_point(aes(colour = sleep_disorder)) +
@@ -275,7 +275,7 @@ df_pca %>%
 Ritmo cardíaco y estrés suben juntos. El color es el BMI.
 
 ```{r}
-df_pca %>%
+df_habitos %>%
   mutate(bmi_category = df_names_normalizadas$bmi_category) %>%
   ggplot(aes(x = heart_rate, y = stress_level)) +
   geom_point(aes(colour = bmi_category)) +
@@ -284,14 +284,14 @@ df_pca %>%
 
 ## PCA
 
-El PCA corre sobre `df_pca`: 132 filas y 25 columnas, ya centradas. `prcomp` no resta la media otra vez y no divide entre la desviación estándar. `sleep_disorder` no entra. None 73, Insomnia 29 y Sleep Apnea 30 quedan solo para colorear, en el mismo orden de filas que `df_names_normalizadas`.
+El PCA corre sobre `df_habitos`: 132 filas y 25 columnas, ya centradas. `prcomp` no resta la media otra vez y no divide entre la desviación estándar. `sleep_disorder` no entra. None 73, Insomnia 29 y Sleep Apnea 30 quedan solo para colorear, en el mismo orden de filas que `df_names_normalizadas`.
 
 Dentro de cada bloque de indicadores las columnas suman una constante. Al centrar, esa relación se mantiene y la matriz tiene rango 22, no 25. Las tres últimas desviaciones estándar de `prcomp` quedan en cero numérico, del orden de \(10^{-16}\).
 
 ```{r}
 df_names_normalizadas %>% count(sleep_disorder)
 
-res.pca <- prcomp(df_pca, center = FALSE, scale. = FALSE)
+res.pca <- prcomp(df_habitos, center = FALSE, scale. = FALSE)
 eig.val <- get_eigenvalue(res.pca)
 eig.val
 ```
