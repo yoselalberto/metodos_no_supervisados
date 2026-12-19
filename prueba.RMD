@@ -632,8 +632,8 @@ ggplot(mapa_umap_default, aes(UMAP1, UMAP2, color = sleep_disorder)) +
   )
 ```
 
-En el mapa por defecto hay varios grupos compactos y algunos puntos sueltos,  `min_dist = 0.01` apelmaza cada grupo: }
-se ve el bloque y casi no se distinguen las personas de adentro. Al colorear, None ocupa varios de los grupos compactos; Insomnia y Sleep Apnea se mezclan más en el grupo central.
+En el mapa por defecto hay varios grupos compactos y algunos puntos sueltos,  `min_dist = 0.01` aglomera cada grupo, casi no se distinguen las personas de adentro.
+ Al colorear, None ocupa varios de los grupos compactos; Insomnia y Sleep Apnea se mezclan más en el grupo central.
 
 ### Número de vecinos
 
@@ -685,7 +685,6 @@ En 50 baja a 0.8750 y varios grupos se acercan.
 
 `min_dist` decide qué tan cerca pueden quedar los puntos en el plano. Es sobre todo un parámetro de lectura.
 Se cruza `neighbors` en 10, 15, 30 y 50 con `min_dist` en 0.01, 0.1, 0.25 y 0.5.
-Los valores 0.5, 0.75 y 1.1 del material de WDBC dejan fuera el defecto 0.01; aquí se incluye el defecto y se llega hasta 0.5.
 
 ```{r umap-grid, fig.height=8.4}
 rejilla_umap <- expand.grid(
