@@ -183,17 +183,8 @@ Mujeres y hombres siguen equilibrados: 65 (49.2%) y 67 (50.8%).
 
 ```{r}
 df_names_normalizadas %>%
-  group_by(gender) %>%
-  summarise(n = n(), .groups = "drop") %>%
-  mutate(prop = n / sum(n)) %>%
-  ggplot(aes(x = gender, y = n)) +
-  geom_col(fill = c("#CC0033", "#e319dc")) +
-  geom_text(
-    aes(label = paste0(n, " | ", signif(n / nrow(df_names_normalizadas) * 100, digits = 4), "%")),
-    nudge_y = 8
-  ) +
-  ggtitle("Porcentajes por género") +
-  theme_minimal()
+  count(gender) %>%
+  mutate(porcentaje = n / sum(n) * 100)
 ```
 
 Hay 11 ocupaciones. Nurse (29), Doctor (24) y Engineer (22) concentran la muestra. Lawyer y Teacher tienen 15, Accountant 11, Salesperson 9, Software Engineer 3, Scientist 2, y Manager y Sales Representative 1.
@@ -201,16 +192,7 @@ Hay 11 ocupaciones. Nurse (29), Doctor (24) y Engineer (22) concentran la muestr
 ```{r}
 df_names_normalizadas %>%
   count(occupation, sort = TRUE) %>%
-  mutate(occupation = reorder(occupation, n)) %>%
-  ggplot(aes(x = occupation, y = n)) +
-  geom_col() +
-  geom_text(
-    aes(label = paste0(n, " | ", signif(n / nrow(df_names_normalizadas) * 100, digits = 4), "%")),
-    nudge_y = 4
-  ) +
-  ggtitle("Porcentajes de resultados de ocupacion") +
-  theme_minimal() +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+  mutate(porcentaje = n / sum(n) * 100)
 ```
 
 La matriz de Spearman usa los nombres cortos edad, sueno, calidad, actividad, estres, sistolica, diastolica, ritmo y pasos. Calidad y duración del sueño van juntas (0.88). El estrés se mueve al revés de la duración (-0.83) y de la calidad (-0.90). El ritmo cardíaco acompaña al estrés (0.75) y va al revés de la calidad (-0.74). Sistólica y diastólica casi son la misma medida (0.98). Pasos y actividad física van juntos (0.73); pasos y duración del sueño quedan en 0.07.
