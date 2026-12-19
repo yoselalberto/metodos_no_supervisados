@@ -194,8 +194,13 @@ df_names_normalizadas %>%
   count(occupation, sort = TRUE) %>%
   mutate(porcentaje = n / sum(n) * 100)
 ```
-
-La matriz de Spearman usa los nombres cortos edad, sueno, calidad, actividad, estres, sistolica, diastolica, ritmo y pasos. Calidad y duración del sueño van juntas (0.88). El estrés se mueve al revés de la duración (-0.83) y de la calidad (-0.90). El ritmo cardíaco acompaña al estrés (0.75) y va al revés de la calidad (-0.74). Sistólica y diastólica casi son la misma medida (0.98). Pasos y actividad física van juntos (0.73); pasos y duración del sueño quedan en 0.07.
+### Matrix de correlaciones
+La matriz usa los nombres cortos: edad, sueno, calidad, actividad, estres, sistolica, diastolica, ritmo y pasos. 
+Calidad y duración del sueño van juntas (0.88). 
+El estrés se mueve al revés de la duración del sueño (-0.83) y de la calidad del sueño(-0.90). 
+El ritmo cardíaco acompaña al estrés (0.75) y va al revés de la calidad del sueño (-0.74). 
+Sistólica y diastólica representan básicamente lo mismo (0.98). 
+Pasos y actividad física van juntos (0.73).
 
 ```{r}
 numericas <- c(
@@ -222,46 +227,6 @@ etiquetas <- c(
 cor_vista <- round(cor_spearman, 2)
 dimnames(cor_vista) <- list(etiquetas[rownames(cor_vista)], etiquetas[colnames(cor_vista)])
 cor_vista
-```
-
-La edad y la duración del sueño suben juntas, con la ocupación marcando grupos distintos.
-
-```{r}
-df_habitos %>%
-  mutate(occupation = df_names_normalizadas$occupation) %>%
-  ggplot(aes(x = age, y = sleep_duration)) +
-  geom_point(aes(color = occupation)) +
-  geom_smooth(method = "lm")
-```
-
-Pasos y actividad física tienen pendiente positiva.
-
-```{r}
-df_habitos %>%
-  mutate(occupation = df_names_normalizadas$occupation) %>%
-  ggplot(aes(x = daily_steps, y = physical_activity_level)) +
-  geom_point(aes(color = occupation)) +
-  geom_smooth(method = "lm")
-```
-
-A más horas de sueño, menor ritmo cardíaco. El color es el trastorno del sueño.
-
-```{r}
-df_habitos %>%
-  mutate(sleep_disorder = df_names_normalizadas$sleep_disorder) %>%
-  ggplot(aes(x = sleep_duration, y = heart_rate)) +
-  geom_point(aes(colour = sleep_disorder)) +
-  geom_smooth(method = "lm")
-```
-
-Ritmo cardíaco y estrés suben juntos. El color es el BMI.
-
-```{r}
-df_habitos %>%
-  mutate(bmi_category = df_names_normalizadas$bmi_category) %>%
-  ggplot(aes(x = heart_rate, y = stress_level)) +
-  geom_point(aes(colour = bmi_category)) +
-  geom_smooth(method = "lm")
 ```
 
 ## PCA
