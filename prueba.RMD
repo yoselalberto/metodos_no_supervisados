@@ -2,7 +2,7 @@
 title: "Proyecto 1"
 author: "Equipo 15"
 date: "2026-12-14"
-geometry: margin=0.8in
+geometry: margin=0.5in
 output: pdf_document
 ---
 
@@ -54,6 +54,8 @@ library(factoextra)
 library(corrr)
 library(janitor)
 library(Rtsne)
+library(tidymodels)
+library(embed)
 ```
 
 ## Datos
@@ -270,17 +272,17 @@ round(var$coord[, 1:2], 2)
 
 ## t-SNE
 
-El t-SNE usa `Rtsne` sobre `df_habitos`: 132 filas y 25 columnas, ya centradas. No se reescala. 
-`sleep_disorder` no entra al ajuste; queda en `df_names_normalizadas` para colorear, en el mismo orden de filas.
+El t-SNE usa `Rtsne` sobre `df_habitos`: 132 filas y 25 columnas, ya centradas, no se reescala. 
+`sleep_disorder` no entra al ajuste; queda en `df_names_normalizadas` para colorear, en el mismo orden de observaciones.
 
-`Rtsne` pide filas distintas, en `df_habitos` hay 109 perfiles únicos: 23 filas repiten un vector de hábitos; 
+`Rtsne` pide observaciones distintas, en `df_habitos` hay 109 perfiles únicos: 23 filas repiten un vector de hábitos; 
 hay 22 perfiles repetidos y en los 22 el trastorno no coincide, por eso `check_duplicates = FALSE`. 
-Esas copias caen en el mismo sitio del mapa; si traen etiquetas distintas, el color se mezcla en un solo punto. 
+Esos duplicados caen en el mismo sitio del mapa; si traen etiquetas distintas, el color se mezcla en un solo punto. 
 Se conservan las 132 filas para no romper el orden del PCA.
 
 Con 132 observaciones, `Rtsne` exige `3 * perplexity < 131`, así que la perplejidad máxima es 43. 
-La divergencia de Kullback-Leibler se compara solo entre corridas con la misma perplejidad: 
-al cambiar la perplejidad cambia la vecindad de referencia. La etiqueta no elige el modelo.
+La divergencia de Kullback-Leibler se compara solo entre ejecuciones con la misma perplejidad: 
+al cambiar la perplejidad cambia la vecindad de referencia, la etiqueta no elige el modelo.
 
 ```{r tsne-entrada}
 X_tsne <- as.matrix(df_habitos)
@@ -319,7 +321,7 @@ colores_trastorno <- c(
 
 ### Mapa con valores por defecto
 
-Primero corre `Rtsne` con los valores por defecto: `perplexity = 30`, `eta = 200` y `max_iter = 1000`. La semilla es 123.
+Primero ejecutamos `Rtsne` con los valores por defecto: `perplexity = 30`, `eta = 200` y `max_iter = 1000`, la semilla es 123.
 
 ```{r tsne-default}
 set.seed(123)
@@ -372,7 +374,8 @@ En el mapa aparecen grupos locales compactos y una nube más abierta; al colorea
 
 ### Perplejidad
 
-La perplejidad fija cuántos vecinos pesan. Se prueban 5, 10, 15, 20, 25, 30 y 40, todas por debajo de 43. Cada corrida usa `max_iter = 1000`, `eta = 200` y semilla 123.
+La perplejidad fija cuántos vecinos pesan, probamos 5, 10, 15, 20, 25, 30 y 40, todas por debajo de 43.
+Cada ejecución usa `max_iter = 1000`, `eta = 200` y semilla 123.
 
 ```{r tsne-perplexity, fig.height=7.2}
 perplexities <- c(5, 10, 15, 20, 25, 30, 40)
@@ -415,7 +418,7 @@ ggplot(mapa_perplexity, aes(tsne1, tsne2, color = sleep_disorder)) +
 Con perplejidad 5, 10 y 15 el plano se parte en muchos grupitos: cada punto mira un vecindario demasiado pequeño;
 en 20 los grupos siguen siendo muchos; en 25 y 30 quedan grupos locales compactos y una zona más abierta, sin un único bloque; 
 en 40, varios grupos se acercan y el mapa mira vecindades más amplias. 
-Se eligé 30, es el valor por defecto de `Rtsne`, y el dibujo sigue siendo legible.
+Se eligé 30, es el valor por defecto de `Rtsne`.
 
 ### Tasa de aprendizaje
 
@@ -518,6 +521,263 @@ ggplot(mapa_tsne_final, aes(tsne1, tsne2)) +
 En las vecindades hay grupos compactos y una nube más abierta; las observaciones repetidas de `df_habitos` ocupan el mismo sitio.
 Cuando esas copias traen trastornos distintos, ningún mapa de hábitos puede separarlas.
 
+## UMAP
+
+El UMAP usa una receta de tidymodels sobre `df_habitos`: 132 filas y 25 columnas, ya estandarizadas.
+`sleep_disorder` entra a la receta con rol `id`; no es predictor, es para colorear, en el mismo orden de observaciones.
+
+`step_umap()` proyecta a dos componentes con distancia euclidiana.
+
+En `df_habitos` hay 109 perfiles únicos: 23 filas repiten un vector de hábitos, UMAP admite esas copias. 
+El `min_dist` las deja juntas, no siempre en la misma coordenada; si traen etiquetas distintas, el color se mezcla en esa zona; 
+se conservan las 132 filas para no romper el orden del PCA y del t-SNE.
+
+La trustworthiness mide, sin usar la etiqueta, qué tanto los vecinos del plano eran vecinos en `df_habitos`.
+Se calcula con \(k = 15\) en todas las celdas, para comparar la misma vecindad, un valor cercano a 1 indica pocos vecinos falsos en el dibujo.
+
+```{r umap-entrada}
+datos_umap <- df_habitos %>%
+  mutate(sleep_disorder = df_names_normalizadas$sleep_disorder)
+
+receta_umap <- function(neighbors, min_dist) {
+  recipe(~ ., data = datos_umap) %>%
+    update_role(sleep_disorder, new_role = "id") %>%
+    step_umap(
+      all_predictors(),
+      neighbors = neighbors,
+      min_dist = min_dist,
+      num_comp = 2,
+      metric = "euclidean"
+    )
+}
+
+ajustar_umap <- function(neighbors, min_dist, seed = 123) {
+  set.seed(seed)
+  receta_umap(neighbors, min_dist) %>%
+    prep() %>%
+    juice()
+}
+
+trustworthiness <- function(original, mapa, k = 15) {
+  original <- as.matrix(original)
+  mapa <- as.matrix(mapa)
+  n <- nrow(original)
+  d_original <- as.matrix(dist(original))
+  d_mapa <- as.matrix(dist(mapa))
+  diag(d_original) <- Inf
+  diag(d_mapa) <- Inf
+  rangos <- t(apply(d_original, 1, rank, ties.method = "average"))
+  vecinos_mapa <- t(apply(d_mapa, 1, function(d) order(d)[seq_len(k)]))
+  penalizacion <- 0
+  for (i in seq_len(n)) {
+    for (j in vecinos_mapa[i, ]) {
+      r <- rangos[i, j]
+      if (r > k) penalizacion <- penalizacion + (r - k)
+    }
+  }
+  1 - (2 / (n * k * (2 * n - 3 * k - 1))) * penalizacion
+}
+
+c(
+  filas = nrow(datos_umap),
+  columnas_habitos = ncol(df_habitos),
+  perfiles_unicos = nrow(distinct(df_habitos)),
+  filas_repetidas = sum(duplicated(df_habitos))
+)
+```
+
+### Mapa con valores por defecto
+
+Primero se ajusta la receta con los valores por defecto de `step_umap()`: `neighbors = 15` y `min_dist = 0.01`, la semilla es 123.
+
+```{r umap-default}
+mapa_umap_default <- ajustar_umap(neighbors = 15, min_dist = 0.01)
+
+c(
+  n = nrow(mapa_umap_default),
+  neighbors = 15,
+  min_dist = 0.01,
+  trustworthiness = trustworthiness(
+    df_habitos,
+    mapa_umap_default %>% select(UMAP1, UMAP2)
+  )
+)
+
+mapa_umap_default %>%
+  count(sleep_disorder)
+```
+
+```{r umap-default-mapa, fig.height=4.8}
+ggplot(mapa_umap_default, aes(UMAP1, UMAP2)) +
+  geom_point(size = 1.7, alpha = 0.8) +
+  theme_bw() +
+  labs(
+    title = "UMAP con valores por defecto",
+    subtitle = "neighbors = 15, min_dist = 0.01",
+    x = "UMAP 1",
+    y = "UMAP 2"
+  )
+```
+
+```{r umap-default-color, fig.height=4.8}
+ggplot(mapa_umap_default, aes(UMAP1, UMAP2, color = sleep_disorder)) +
+  geom_point(size = 1.7, alpha = 0.85) +
+  scale_color_manual(values = colores_trastorno) +
+  theme_bw() +
+  labs(
+    title = "UMAP por defecto, coloreado por trastorno",
+    x = "UMAP 1",
+    y = "UMAP 2",
+    color = NULL
+  )
+```
+
+En el mapa por defecto hay varios grupos compactos y algunos puntos sueltos,  `min_dist = 0.01` apelmaza cada grupo: }
+se ve el bloque y casi no se distinguen las personas de adentro. Al colorear, None ocupa varios de los grupos compactos; Insomnia y Sleep Apnea se mezclan más en el grupo central.
+
+### Número de vecinos
+
+`neighbors` fija cuántos vecinos pesan al armar el grafo, se prueban 5, 10, 15, 30 y 50, con `min_dist = 0.01` y semilla 123.
+Con 132 observaciones, 50 vecinos sigue siendo un tramo local.
+
+```{r umap-neighbors, fig.height=7.2}
+neighbors_umap <- c(5, 10, 15, 30, 50)
+
+mapas_neighbors <- bind_rows(lapply(neighbors_umap, function(nb) {
+  ajustar_umap(neighbors = nb, min_dist = 0.01) %>%
+    mutate(neighbors = nb)
+}))
+
+ggplot(mapas_neighbors, aes(UMAP1, UMAP2, color = sleep_disorder)) +
+  geom_point(size = 1.1, alpha = 0.8) +
+  scale_color_manual(values = colores_trastorno) +
+  facet_wrap(~neighbors, labeller = label_both, scales = "free") +
+  theme_bw() +
+  theme(legend.position = "bottom") +
+  labs(
+    title = "UMAP: exploración de neighbors",
+    subtitle = "min_dist = 0.01",
+    x = NULL,
+    y = NULL,
+    color = NULL
+  )
+```
+
+```{r umap-neighbors-trust}
+mapas_neighbors %>%
+  group_by(neighbors) %>%
+  summarise(
+    trustworthiness = trustworthiness(
+      df_habitos,
+      cbind(UMAP1, UMAP2)
+    ),
+    .groups = "drop"
+  ) %>%
+  mutate(trustworthiness = round(trustworthiness, 4))
+```
+
+Con `neighbors` 5 y 10 el plano se parte en muchos grupitos: cada punto mira un vecindario demasiado pequeño.
+En 15 quedan grupos compactos y la trustworthiness es 0.9244, la más alta de esta fila.
+En 30 el mapa mira vecindades más amplias y la trustworthiness baja poco, a 0.9158.
+En 50 baja a 0.8750 y varios grupos se acercan.
+
+### Distancia mínima
+
+`min_dist` decide qué tan cerca pueden quedar los puntos en el plano. Es sobre todo un parámetro de lectura.
+Se cruza `neighbors` en 10, 15, 30 y 50 con `min_dist` en 0.01, 0.1, 0.25 y 0.5.
+Los valores 0.5, 0.75 y 1.1 del material de WDBC dejan fuera el defecto 0.01; aquí se incluye el defecto y se llega hasta 0.5.
+
+```{r umap-grid, fig.height=8.4}
+rejilla_umap <- expand.grid(
+  neighbors = c(10, 15, 30, 50),
+  min_dist = c(0.01, 0.1, 0.25, 0.5)
+)
+
+mapas_rejilla <- bind_rows(lapply(seq_len(nrow(rejilla_umap)), function(i) {
+  ajustar_umap(
+    neighbors = rejilla_umap$neighbors[i],
+    min_dist = rejilla_umap$min_dist[i]
+  ) %>%
+    mutate(
+      neighbors = rejilla_umap$neighbors[i],
+      min_dist = rejilla_umap$min_dist[i]
+    )
+}))
+
+ggplot(mapas_rejilla, aes(UMAP1, UMAP2, color = sleep_disorder)) +
+  geom_point(size = 0.85, alpha = 0.8) +
+  scale_color_manual(values = colores_trastorno) +
+  facet_wrap(min_dist ~ neighbors, labeller = label_both, scales = "free", ncol = 4) +
+  theme_bw() +
+  theme(legend.position = "bottom") +
+  labs(
+    title = "UMAP: neighbors x min_dist",
+    x = NULL,
+    y = NULL,
+    color = NULL
+  )
+```
+
+```{r umap-grid-trust}
+tabla_trust_umap <- mapas_rejilla %>%
+  group_by(neighbors, min_dist) %>%
+  summarise(
+    trustworthiness = trustworthiness(
+      df_habitos,
+      cbind(UMAP1, UMAP2)
+    ),
+    .groups = "drop"
+  ) %>%
+  mutate(trustworthiness = round(trustworthiness, 4)) %>%
+  arrange(desc(trustworthiness), neighbors, min_dist)
+
+tabla_trust_umap
+```
+
+Con `min_dist = 0.01` los grupos quedan apelmazados en casi todas las columnas.
+Con 0.1 los bloques se abren y se siguen distinguiendo las personas de cada grupo.
+Con 0.25 y 0.5 el dibujo se esparce más; en varias celdas los grupos se acercan.
+
+La trustworthiness más alta de la rejilla es `neighbors = 15` y `min_dist = 0.01` (0.9244).
+Le sigue `neighbors = 30` y `min_dist = 0.1` (0.9170).
+La etiqueta no entra en esa cuenta.
+
+### Modelo final
+
+El modelo final es `neighbors = 30` y `min_dist = 0.1`, con dos componentes, distancia euclidiana y semilla 123.
+`neighbors = 5` y `10` fragmentan el plano. `neighbors = 50` baja la trustworthiness cuando `min_dist = 0.01` y acerca varios grupos.
+`neighbors = 15` con `min_dist = 0.01` conserva un poco mejor las vecindades, pero apelmaza los bloques.
+`neighbors = 30` evita esos grupitos; `min_dist = 0.1` abre los grupos y deja la trustworthiness en 0.9170, cerca del máximo.
+
+```{r umap-final}
+mapa_umap_final <- ajustar_umap(neighbors = 30, min_dist = 0.1)
+
+c(
+  n = nrow(mapa_umap_final),
+  neighbors = 30,
+  min_dist = 0.1,
+  trustworthiness = trustworthiness(
+    df_habitos,
+    mapa_umap_final %>% select(UMAP1, UMAP2)
+  )
+)
+```
+
+```{r umap-final-mapa, fig.height=4.8}
+ggplot(mapa_umap_final, aes(UMAP1, UMAP2)) +
+  geom_point(size = 1.7, alpha = 0.8) +
+  theme_bw() +
+  labs(
+    title = "UMAP: modelo final",
+    subtitle = "neighbors = 30, min_dist = 0.1",
+    x = "UMAP 1",
+    y = "UMAP 2"
+  )
+```
+
+En el modelo final hay un grupo compacto, una zona más abierta y algunos grupos pequeños apartados.
+Las copias de un mismo perfil de hábitos quedan juntas; cuando esas copias traen trastornos distintos, el color se mezcla en esa zona.
+
 ## Visualización de los grupos
 
 ### PCA
@@ -553,6 +813,27 @@ ggplot(mapa_tsne_final, aes(tsne1, tsne2, color = sleep_disorder)) +
     subtitle = "perplexity = 30, eta = 50",
     x = "t-SNE 1",
     y = "t-SNE 2",
+    color = NULL
+  )
+```
+
+### UMAP
+
+El color usa `sleep_disorder` del modelo final: `neighbors = 30` y `min_dist = 0.1`.
+None aparece en el grupo compacto y también en la zona abierta.
+Insomnia y Sleep Apnea se mezclan más entre sí y con None en esa zona abierta.
+El UMAP recupera vecindades de hábitos; no arma tres bloques limpios de trastorno.
+
+```{r umap-grupos, fig.height=5.2}
+ggplot(mapa_umap_final, aes(UMAP1, UMAP2, color = sleep_disorder)) +
+  geom_point(size = 1.8, alpha = 0.85) +
+  scale_color_manual(values = colores_trastorno) +
+  theme_bw() +
+  labs(
+    title = "UMAP final coloreado por sleep_disorder",
+    subtitle = "neighbors = 30, min_dist = 0.1",
+    x = "UMAP 1",
+    y = "UMAP 2",
     color = NULL
   )
 ```
