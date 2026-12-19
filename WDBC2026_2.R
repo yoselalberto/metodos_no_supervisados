@@ -34,12 +34,12 @@ library(ggpubr)      ###librería nueva
 theme_set(theme_bw(16))
 
 
-df<-read.csv("folder/BreastCancerDiagnosisWisconsin.csv")
+df<-read.csv("C:/Users/Salvador/Desktop/Cursos2026-I/MetodosEstadísticosMatemáticosCienciaDatos/BreastCancerDiagnosisWisconsin.csv")
 
 ###Variable de clasificacion: diagnosis
 
 df <- df %>% 
-  mutate(diagnosis = factor(diagnosis, levels = c("B", "M")))
+  mutate(diagnosis = relevel(as.factor(diagnosis), "B", "M"))
 
 df %>% dim()
 
@@ -577,6 +577,7 @@ df_RtsneF <- df %>%
 
 datos2<-data.frame(Rtsne1=df_RtsneF$Y[,1],Rtsne2=df_RtsneF$Y[,2],diagnostico=df$diagnosis)
 
+win.graph()
 ggplot(datos2,aes(x=Rtsne1,y=Rtsne2,color=diagnostico))+
 geom_point(size=1.5)+
 labs(title="WDBC: Rtsne")
@@ -599,6 +600,7 @@ final_plot<-d4 %>%
   theme_bw()+
   labs(title = 'tSNE: Modelo final')
 
+win.graph()
 final_plot
 
 
@@ -610,6 +612,7 @@ final_plot1<-d4 %>% filter(perplexity==30 & eta == 200) %>%
   labs(title = 'tSNE: Modelo final',
        subtitle = 'perplexity: 30 and eta: 200')
 
+win.graph()
 final_plot1
 
 
