@@ -22,21 +22,28 @@ options(cli.unicode = FALSE, width = 80, scipen = 999)
 ```
 
 ## Sleep Health and Lifestyle dataset
-Conjunto de datos  Sleep Health and Lifestyle: 374 personas, son datos sintéticos de sueño, hábitos y salud cardiovascular publicados por  Laksika Tharmalingam en Kaggle. Cada renglon es una persona; el propio autor declara que las observaciones son sintéticas, no describen a una población real.  
-
-'Sleep Disorder' es la etiqueta.  
+Conjunto de datos  Sleep Health and Lifestyle: 374 personas, son datos sintéticos de sueño, hábitos y salud cardiovascular publicados por Laksika Tharmalingam en Kaggle. 
+Cada renglon es una persona; el propio autor declara que las observaciones son sintéticas, no describen a una población real, 'Sleep Disorder' es la etiqueta.  
 
 ## Métodos no supervisados
 
-Los tres métodos usan las matrices de la codificación, que se arman más adelante, y dejan `sleep_disorder` fuera del ajuste. Esa columna solo colorea los puntos. El PCA resume la varianza con ejes lineales. t-SNE y UMAP dibujan vecindades.
+Los tres métodos usan `df_pca` y dejan `sleep_disorder` fuera del ajuste. Esa columna solo colorea los puntos; el PCA resume la varianza con ejes lineales, t-SNE y UMAP dibujan vecindades.
 
-El PCA busca las direcciones en las que más varían las 25 columnas. Cada componente es una combinación lineal de esas columnas, y quedan ordenadas: la primera recoge más varianza que la segunda. En este archivo corre sobre `df_pca`, que ya está centrada, y no se vuelve a dividir entre la desviación estándar. El resultado dice cuántos ejes bastan y qué variables los arman. Como la combinación es lineal, resume las tendencias rectas. Un grupo que solo se distingue por sus vecinos cercanos puede quedar repartido entre varios ejes.
+El PCA busca las direcciones en las que más varían las 25 columnas, cada componente es una combinación lineal de esas columnas, y quedan ordenadas: 
+la primera recoge más varianza que la segunda,  el resultado dice cuántos ejes bastan y qué variables los componen. 
+Como la combinación es lineal, resume las tendencias rectas. Un grupo que solo se distingue por sus vecinos cercanos puede quedar repartido entre varios ejes.
 
-t-SNE arma un mapa, en general de dos dimensiones, para que las personas parecidas en `df_map` queden juntas. En el espacio original convierte las distancias en probabilidades de vecindad: alrededor de cada punto hay una campana de Gauss, y la perplejidad fija cuántos vecinos pesan. En el mapa la campana se cambia por una t de Student, de colas más pesadas, y se acerca una distribución a la otra minimizando la divergencia de Kullback-Leibler. El dibujo muestra grupos locales. La separación entre dos grupos en el plano no es su distancia en `df_map`, y el mapa se mueve si cambian la perplejidad o la semilla.
+t-SNE arma un mapa, en general de dos dimensiones, para que las personas parecidas queden juntas. 
+En el espacio original convierte las distancias en probabilidades de vecindad: alrededor de cada punto hay una Gaussiana, y la perplejidad fija cuántos vecinos pesan. 
+En el mapa la campana se cambia por una t de Student, de colas más pesadas, y se acerca una distribución a la otra minimizando la divergencia de Kullback-Leibler.
+El dibujo muestra grupos locales. La separación entre dos grupos en el plano no es su distancia, y el mapa se mueve si cambian la perplejidad o la semilla.
 
-UMAP también parte de los vecinos en `df_map`. Arma un grafo ponderado de vecinos cercanos y busca un plano cuyo grafo se parezca a ese, midiendo la diferencia con una entropía cruzada. El número de vecinos decide qué tan amplio es el tramo de datos que mira cada punto. La distancia mínima del plano decide qué tan apretados quedan. En la práctica conserva más la disposición general que t-SNE, aunque las distancias del dibujo tampoco son las de `df_map`.
+UMAP también parte de los vecinos, arma un grafo ponderado de vecinos cercanos y busca un plano cuyo grafo se parezca a ese, midiendo la diferencia con una entropía cruzada.
+El número de vecinos decide qué tan amplio es el tramo de datos que mira cada punto. La distancia mínima del plano decide qué tan apretados quedan. 
+En la práctica conserva más la disposición general que t-SNE, aunque las distancias del dibujo tampoco son las de los datos originales.
 
-El PCA dice qué variables empujan los ejes y cuánta varianza juntan. t-SNE y UMAP dicen quién queda al lado de quién. Un grupo que sale en un mapa y además se alinea con un eje del PCA es más firme que uno que solo aparece en un dibujo.
+El PCA dice qué variables empujan los ejes y cuánta varianza juntan. t-SNE y UMAP dicen quién queda al lado de quién. 
+Un grupo que sale en un mapa y además se alinea con un eje del PCA es más firme que uno que solo aparece en un dibujo.
 
 ## Dependencias
 
@@ -93,9 +100,10 @@ df_transformacion %>% count(sleep_disorder)
 
 ### Observaciones duplicadas  
 
-De 374 filas hay 132 observaciones distintas; que haya duplicados no es inusual, pero la cantidad es elevada. Dado que cada observación es una persona, y que hay varias variables númericas esperaría una proporción menor; mí hipotesís es que es una consecuencia de que los datos sean sinteticos , eliminaré los duplicados antes de continuar.    
+De 374 filas hay 132 observaciones distintas; que haya duplicados no es inusual, pero la cantidad es elevada.
+Dado que cada observación es una persona, y que hay varias variables númericas esperaría una proporción menor; mí hipotesís es que es una consecuencia de que los datos sean sinteticos, eliminaré los duplicados antes de continuar.
 
-Las numéricas se estandarizan, quedando con mediana 0 y desviación 1: se resta la mediana y se divide entre la desviación estándar, calculadas sobre esos 132 perfiles.
+Ademas, de una vez estandarizo las variables numéricas, quedando con mediana 0 y desviación 1: se resta la mediana y se divide entre la desviación estándar.
 
 ```{r}
 df_names_normalizadas <- df_transformacion %>%
@@ -107,13 +115,18 @@ df_names_normalizadas <- df_transformacion %>%
 ```
 ### Códificación de las variables categóricas  
 
-PCA, t-SNE y UMAP piden columnas numéricas y miden distancias euclídeas. Género, ocupación y BMI son factores. Si se quedan fuera, el plano se arma solo con las nueve numéricas y se pierden la ocupación, el género y el BMI. Por eso cada una pasa a indicadores, una columna por nivel: 2 de género, 11 de ocupación y 3 de BMI. Entran los oficios con poca gente (Software Engineer 3, Scientist 2, Sales Representative 1, Manager 1) y Obese, que en estas 132 filas son 7 personas.
+PCA, t-SNE y UMAP piden columnas numéricas y miden distancias euclídeanas. Género, ocupación y BMI son factores, las convertiré a indicadores, una columna por nivel: 
+2 de género, 11 de ocupación y 3 de BMI, entran los oficios con poca gente y Obese.
 
-Con todas las columnas de un bloque, dos niveles distintos quedan a la misma distancia. Si se omite un nivel de referencia, ese nivel queda más cerca de los demás que los demás entre sí. Los cuatro oficios raros no se juntan en un "otro": no son el mismo trabajo. En Kuhn y Johnson un indicador se considera raro cuando el cociente entre la frecuencia del valor mayoritario y la del minoritario llega a 19. Esos cuatro oficios lo pasan (43, 65, 131 y 131). Obese queda en 17.9, por debajo del corte. Ese criterio está pensado para modelos predictivos y para columnas que después se dividen entre su desviación estándar. Aquí no se dividen: un caso único queda a un paso, el mismo que separa a Nurse de Doctor.
+Con todas las columnas de un bloque, dos niveles distintos quedan a la misma distancia; si se omite un nivel de referencia, ese nivel queda más cerca de los demás que los demás entre sí.
 
-Cada bloque se divide entre \(\sqrt{2}\). Quien cambia de nivel se mueve en dos columnas, de \(1/\sqrt{2}\) a 0 y de 0 a \(1/\sqrt{2}\), y la distancia en ese bloque es 1, igual que una desviación estándar de una numérica. BMI ya está ordenado (Normal, Overweight, Obese), pero un solo puntaje lineal pondría a Overweight a mitad de camino entre Normal y Obese. El indicador deja los tres niveles a la misma distancia y no impone ese paso.
+Cada bloque se divide entre \(\sqrt{2}\), quien cambia de nivel se mueve en dos columnas, de \(1/\sqrt{2}\) a 0 y de 0 a \(1/\sqrt{2}\), y la distancia en ese bloque es 1, igual que una desviación estándar de una numérica. 
+BMI ya está ordenado (Normal, Overweight, Obese), aún así el indicador deja los tres niveles a la misma distancia y no impone el orden.
 
-`df_map` conserva los ceros y los \(1/\sqrt{2}\). t-SNE y UMAP usan distancias, y restar la media no las cambia. `df_pca` sí resta la media de cada columna, porque el PCA mira la varianza alrededor de la media, y no reescala. Las numéricas ya tienen desviación 1. Dividir cada indicador entre la suya estiraría los niveles raros: Manager y Sales Representative, con una sola persona, quedarían a unas 11.5 desviaciones del resto en esa columna. `sleep_disorder` no entra a estas matrices. Es la etiqueta, y codificarla metería el trastorno dentro de los ejes. Sigue en `df_names_normalizadas` para colorear, en el mismo orden de filas.
+`df_pca` resta la media de cada columna, porque el PCA mira la varianza alrededor de la media, y no reescala. 
+Las numéricas ya tienen desviación 1, dividir cada indicador entre su desviación estiraría los niveles raros. 
+Restar la media no cambia las distancias euclídeas, así que t-SNE y UMAP pueden usar la misma tabla. `sleep_disorder` no entra. 
+Es la etiqueta, y codificarla metería el trastorno dentro de los ejes. Sigue en `df_names_normalizadas` para colorear, en el mismo orden de filas.
 
 ```{r}
 orden_indicadoras <- df_names_normalizadas %>%
@@ -146,17 +159,20 @@ indicadoras <- df_names_normalizadas %>%
   arrange(fila) %>%
   select(all_of(orden_indicadoras))
 
-df_map <- df_names_normalizadas %>%
+df_pca <- df_names_normalizadas %>%
   select(where(is.numeric)) %>%
-  bind_cols(indicadoras)
-
-df_pca <- df_map %>%
+  bind_cols(indicadoras) %>%
   mutate(across(everything(), ~ .x - mean(.x)))
 
-df_map %>% dim()
+# Restar la media centra la matriz para el PCA y no cambia las distancias euclídeas.
+# t-SNE y UMAP ven las mismas vecindades, salvo el desempate de vecinos que están
+# exactamente a la misma distancia: esas diferencias son del orden de 1e-16.
+# Las columnas no se reescalan; dividir un indicador entre su desviación estiraría
+# los niveles raros. Con distancia coseno sí importaría el origen, y aquí no se usa.
+
 df_pca %>% dim()
 # primeras filas
-df_map %>% names()
+df_pca %>% names()
 ```
 
 ## Visualizaciones
